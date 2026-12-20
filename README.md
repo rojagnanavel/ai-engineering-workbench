@@ -94,3 +94,7 @@ uv run mypy                                                        # strict type
 - **Dependency direction:** API → application → domain. Infrastructure implements
   domain interfaces. Domain and application never import FastAPI or provider SDKs.
 - **Small steps:** each change is tested and traceable to a PRD requirement.
+
+## License
+
+[MIT](LICENSE)

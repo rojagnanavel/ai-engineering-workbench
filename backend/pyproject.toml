@@ -3,6 +3,7 @@ name = "workbench"
 version = "0.1.0"
 description = "AI Engineering Workbench backend: FastAPI API and worker (modular monolith)"
 requires-python = ">=3.13,<3.14"
+license = "MIT"
 dependencies = [
     "alembic>=1.20.1",
     "asyncpg>=0.32.0",
