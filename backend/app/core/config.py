@@ -5,6 +5,7 @@ All configuration comes from environment variables (optionally a git-ignored
 misconfigured deployment fails immediately instead of misbehaving later.
 """
 
+import os
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
@@ -59,6 +60,13 @@ class Settings(BaseSettings):
     db_pool_timeout_seconds: float = Field(default=5.0, gt=0)
     db_connect_timeout_seconds: float = Field(default=5.0, gt=0)
 
+    # Worker: how often an idle worker checks for queued runs, the cap on retry
+    # backoff when polling fails (e.g. database down), and how long in-flight
+    # work may continue after SIGTERM before it is cancelled.
+    worker_poll_interval_seconds: float = Field(default=1.0, gt=0)
+    worker_max_backoff_seconds: float = Field(default=30.0, gt=0)
+    worker_shutdown_grace_seconds: float = Field(default=25.0, gt=0)
+
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
@@ -92,5 +100,10 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    """Process-wide settings, read from the environment once."""
-    return Settings()  # values come from the environment
+    """Process-wide settings, read from the environment once.
+
+    ENV_FILE overrides which dotenv file is read; set it to "" to read real
+    environment variables only (used by process-level tests for isolation).
+    """
+    env_file = os.environ.get("ENV_FILE", str(_REPO_ROOT_ENV_FILE)) or None
+    return Settings(_env_file=env_file)  # values come from the environment

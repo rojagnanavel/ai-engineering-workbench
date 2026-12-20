@@ -68,3 +68,9 @@ async def test_migrations_match_orm_models(migrated: Config, engine: AsyncEngine
     async with engine.connect() as connection:
         differences = await connection.run_sync(diff)
     assert differences == []
+
+
+async def test_idle_worker_source_polls_real_database(engine: AsyncEngine) -> None:
+    from app.infrastructure.workers.loop import IdleWorkSource
+
+    assert await IdleWorkSource(engine).poll() == 0

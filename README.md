@@ -4,7 +4,7 @@ A developer workspace for systematic, observable and reproducible experiments
 across AI model providers. Configure → run → inspect → compare → save → rerun.
 
 > **Status:** Phase 1, Milestone 1 (repository and local foundation).
-> Step 1.3: PostgreSQL via Docker Compose, async engine, Alembic baseline, readiness probe.
+> Step 1.4: worker process; full stack (postgres → migrate → api + worker) runs in Docker Compose.
 
 ## Source documents
 
@@ -50,8 +50,15 @@ Prerequisites:
 
 ```bash
 cp .env.example .env
-docker compose up -d          # PostgreSQL 18 on 127.0.0.1:5432 (+ workbench_test database)
-docker compose ps             # wait for "healthy"
+docker compose up -d --build  # postgres -> migrate -> api (:8000) + worker
+docker compose ps             # api "healthy", migrate "Exited (0)"
+docker compose logs -f worker # JSON logs
+```
+
+Or run only the database in Docker and the backend on the host (faster reload):
+
+```bash
+docker compose up -d postgres
 ```
 
 > The test database is created by `docker/postgres/init` only when the volume is
@@ -63,6 +70,7 @@ docker compose ps             # wait for "healthy"
 cd backend && uv sync                                              # install locked deps
 uv run uvicorn --factory app.main:create_app --reload --port 8000  # API on :8000
 uv run alembic upgrade head                                        # apply migrations
+uv run python -m app.worker                                        # worker process
 uv run pytest                                                      # all tests
 uv run pytest -m "not integration"                                 # unit tests only, no DB
 uv run ruff check . && uv run ruff format --check .                # lint + format
