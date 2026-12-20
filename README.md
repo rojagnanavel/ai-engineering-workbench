@@ -1,10 +1,12 @@
 # AI Engineering Workbench
 
+[![CI](https://github.com/rojagnanavel/ai-engineering-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/rojagnanavel/ai-engineering-workbench/actions/workflows/ci.yml)
+
 A developer workspace for systematic, observable and reproducible experiments
 across AI model providers. Configure → run → inspect → compare → save → rerun.
 
 > **Status:** Phase 1, Milestone 1 (repository and local foundation).
-> Step 1.6: authentication boundary with a dev-only verifier. Next: 1.7 CI.
+> Milestone 1 (repository and local foundation) complete. Next: Milestone 2 (persistence and identity).
 
 ## Source documents
 
@@ -76,6 +78,7 @@ uv run pytest                                                      # all tests
 uv run pytest -m "not integration"                                 # unit tests only, no DB
 uv run ruff check . && uv run ruff format --check .                # lint + format
 uv run mypy                                                        # strict type check
+uv run lint-imports                                                # architecture contracts
 ```
 
 - Probes: `GET /health/live` (process up, never touches the DB) and
@@ -110,6 +113,19 @@ pnpm build               # production bundle in dist/
   until Milestone 4, so there is no state in which requests go unverified.
 - Every response carries `X-Request-ID`. Errors use one envelope:
   `{"error": {"code", "message", "details", "request_id"}}`.
+
+## Continuous integration
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push to `main` and on every pull request:
+
+| Job | Checks |
+|---|---|
+| Backend | ruff, ruff format, mypy (strict), import-linter contracts, pytest against PostgreSQL 18 (`REQUIRE_DB=1`) |
+| Frontend | oxlint, typecheck, Prettier, Vitest, production build |
+| Docker | backend image builds |
+| Security | pip-audit, pnpm audit, gitleaks over the full git history |
+
+CI never needs provider API keys. Actions are pinned to commit SHAs, and the token is read-only.
 
 ## Engineering conventions
 
