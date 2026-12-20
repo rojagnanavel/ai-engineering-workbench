@@ -1,11 +1,11 @@
 from collections.abc import Iterator
-from pathlib import Path
 
 import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from fastapi.testclient import TestClient
 from sqlalchemy import Connection, text
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -13,26 +13,16 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.infrastructure.persistence.base import Base
 from app.main import create_app
 from tests.conftest import make_settings
+from tests.integration.conftest import alembic_config
 
 pytestmark = pytest.mark.integration
 
-_ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
-
-
-def _alembic_config(database_url: str) -> Config:
-    config = Config(str(_ALEMBIC_INI))
-    config.attributes["database_url"] = database_url
-    config.attributes["skip_logging_config"] = True
-    return config
-
 
 @pytest.fixture
-def migrated(test_database_url: str) -> Iterator[Config]:
-    config = _alembic_config(test_database_url)
-    command.downgrade(config, "base")  # start clean even if a previous run aborted
-    command.upgrade(config, "head")
+def migrated(schema_at_head: str) -> Iterator[Config]:
+    config = alembic_config(schema_at_head)
     yield config
-    command.downgrade(config, "base")
+    command.upgrade(config, "head")  # leave the schema at head for the tests that follow
 
 
 def test_ready_returns_ok_with_real_database(test_database_url: str) -> None:
@@ -55,7 +45,8 @@ async def test_head_revision_is_recorded(migrated: Config, engine: AsyncEngine) 
         version = (
             await connection.execute(text("SELECT version_num FROM alembic_version"))
         ).scalar_one()
-    assert version == "0001"
+    # Compared to the script directory's head, so this doesn't need editing per migration.
+    assert version == ScriptDirectory.from_config(migrated).get_current_head()
 
 
 async def test_migrations_match_orm_models(migrated: Config, engine: AsyncEngine) -> None:

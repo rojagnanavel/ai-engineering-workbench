@@ -19,6 +19,7 @@ review on 2026-12-20, which resolved contradictions between approved TDD section
 | [012](ADR-012-dev-identity-mock-provider-catalogue-seed.md) | Dev identity, mock provider, catalogue seed | Accepted |
 | [013](ADR-013-persisted-execution-status.md) | Denormalised execution status | Accepted |
 | [014](ADR-014-event-sequencing-and-submission-marker.md) | Event sequencing and submission marker | Accepted |
+| [015](ADR-015-persistence-conventions.md) | Persistence conventions (UUIDv7, text+CHECK, users vs principals) | Accepted |
 
 ## Template
 

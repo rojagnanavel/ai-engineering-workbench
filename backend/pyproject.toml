@@ -74,9 +74,18 @@ asyncio_default_fixture_loop_scope = "function"
 # --- Architecture contracts (ADR-001, TDD §10) ------------------------------
 # The modular monolith has no network boundaries between modules, so these
 # rules are what keeps the dependency direction honest. Run: uv run lint-imports
-# Contracts for app.domain / app.application are added when those packages appear.
 [tool.importlinter]
 root_package = "app"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "domain is pure: no frameworks, no persistence, no transport"
+type = "forbidden"
+source_modules = ["app.domain"]
+forbidden_modules = [
+  "app.api", "app.infrastructure", "app.main", "app.worker",
+  "fastapi", "starlette", "sqlalchemy", "alembic", "asyncpg",
+]
 
 [[tool.importlinter.contracts]]
 name = "core is foundational: it must not depend on API routes or infrastructure"

@@ -7,13 +7,17 @@ principal to scope queries by, which shows up immediately in review and tests.
 """
 
 import logging
+from collections.abc import AsyncIterator
 from typing import Annotated
 
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.auth import AuthVerifier, InvalidCredentialsError, Principal
 from app.core.errors import UnauthenticatedError
+from app.domain.identity import User
+from app.infrastructure.persistence.repositories.users import SqlUserRepository
 
 logger = logging.getLogger(__name__)
 
@@ -40,3 +44,33 @@ async def get_current_principal(
 
 
 CurrentPrincipal = Annotated[Principal, Depends(get_current_principal)]
+
+
+async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
+    """One database session per request.
+
+    The session is closed when the request ends, and anything not explicitly
+    committed is rolled back. Use cases commit deliberately; nothing commits
+    implicitly, so a failure halfway through never leaves half-written state.
+    """
+    sessions: async_sessionmaker[AsyncSession] = request.app.state.db_sessions
+    async with sessions() as session:
+        yield session
+
+
+DbSession = Annotated[AsyncSession, Depends(get_session)]
+
+
+async def get_current_user(principal: CurrentPrincipal, session: DbSession) -> User:
+    """Map the verified principal to our local user, creating it on first request.
+
+    This commits immediately: user creation is independent of whatever the
+    request does next, and shouldn't be rolled back if that later step fails.
+    """
+    user = await SqlUserRepository(session).get_or_create_by_subject(principal.subject)
+    await session.commit()
+    return user
+
+
+# Routes that act on user-owned data depend on this, and scope every query by user.id.
+CurrentUser = Annotated[User, Depends(get_current_user)]

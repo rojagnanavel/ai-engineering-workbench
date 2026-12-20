@@ -13,6 +13,7 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
+import app.infrastructure.persistence.tables  # noqa: F401  (registers tables on Base.metadata)
 from app.core.config import get_settings
 from app.infrastructure.persistence.base import Base
 
@@ -22,8 +23,8 @@ config = context.config
 if config.config_file_name is not None and not config.attributes.get("skip_logging_config"):
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
-# Autogenerate compares the database against this metadata. ORM model modules
-# must be imported before this point once they exist (Milestone 2).
+# Autogenerate compares the database against this metadata (all tables
+# registered by the import above).
 target_metadata = Base.metadata
 
 

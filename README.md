@@ -6,7 +6,7 @@ A developer workspace for systematic, observable and reproducible experiments
 across AI model providers. Configure → run → inspect → compare → save → rerun.
 
 > **Status:** Phase 1, Milestone 1 (repository and local foundation).
-> Milestone 1 (repository and local foundation) complete. Next: Milestone 2 (persistence and identity).
+> Milestone 2 in progress. Step 2.1: users, model catalogue and provider-connection tables.
 
 ## Source documents
 
@@ -49,7 +49,7 @@ _Filled in as each Milestone 1 step lands._
 Prerequisites:
 - [uv](https://docs.astral.sh/uv/) (it installs and pins Python 3.13 from `backend/.python-version`)
 - Node.js 24+ and [pnpm](https://pnpm.io/)
-- Docker with Compose v2 (Docker Desktop or OrbStack on macOS)
+- Docker with Compose v2 (Docker Desktop or OrbStack on macOS); PostgreSQL **18+** is required (`uuidv7()`)
 
 ```bash
 cp .env.example .env

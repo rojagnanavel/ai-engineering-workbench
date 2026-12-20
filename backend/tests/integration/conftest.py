@@ -11,12 +11,30 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 
 import pytest
+from alembic import command
+from alembic.config import Config
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 
+import app.infrastructure.persistence.tables  # noqa: F401  (registers tables)
+from app.infrastructure.persistence.base import Base
 from app.infrastructure.persistence.database import ping
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
+_ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
+
+
+def alembic_config(database_url: str) -> Config:
+    config = Config(str(_ALEMBIC_INI))
+    config.attributes["database_url"] = database_url
+    config.attributes["skip_logging_config"] = True
+    return config
 
 
 class _IntegrationSettings(BaseSettings):
@@ -64,3 +82,32 @@ async def engine(test_database_url: str) -> AsyncIterator[AsyncEngine]:
     engine = create_async_engine(test_database_url)
     yield engine
     await engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def schema_at_head(test_database_url: str) -> str:
+    """Rebuild the schema once per test session (from base, so stale state can't leak in)."""
+    config = alembic_config(test_database_url)
+    command.downgrade(config, "base")
+    command.upgrade(config, "head")
+    return test_database_url
+
+
+@pytest.fixture
+async def db_engine(schema_at_head: str) -> AsyncIterator[AsyncEngine]:
+    """Engine on a migrated database; every table is emptied after each test.
+
+    TRUNCATE (not drop/recreate) keeps tests fast. Every test starts from empty
+    tables, so tests never depend on each other's data or order.
+    """
+    engine = create_async_engine(schema_at_head)
+    yield engine
+    tables = ", ".join(t.name for t in Base.metadata.sorted_tables)
+    async with engine.begin() as connection:
+        await connection.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+    await engine.dispose()
+
+
+@pytest.fixture
+def sessions(db_engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
+    return async_sessionmaker(db_engine, expire_on_commit=False)
