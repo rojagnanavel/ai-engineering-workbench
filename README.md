@@ -4,7 +4,7 @@ A developer workspace for systematic, observable and reproducible experiments
 across AI model providers. Configure → run → inspect → compare → save → rerun.
 
 > **Status:** Phase 1, Milestone 1 (repository and local foundation).
-> Step 1.4: worker process; full stack (postgres → migrate → api + worker) runs in Docker Compose.
+> Step 1.5: frontend skeleton (React + Vite) showing live API and database status.
 
 ## Source documents
 
@@ -32,8 +32,8 @@ See [ADR-001](docs/decisions/ADR-001-modular-monolith.md) and
 ## Repository layout
 
 ```
-backend/     FastAPI API + worker (Python package)        — step 1.2
-frontend/    React + TypeScript + Vite                    — step 1.5
+backend/     FastAPI API + worker (Python package)
+frontend/    React + TypeScript + Vite
 e2e/         Playwright end-to-end tests                  — step 3.8
 docs/
   architecture/   diagrams and design notes
@@ -46,6 +46,7 @@ _Filled in as each Milestone 1 step lands._
 
 Prerequisites:
 - [uv](https://docs.astral.sh/uv/) (it installs and pins Python 3.13 from `backend/.python-version`)
+- Node.js 24+ and [pnpm](https://pnpm.io/)
 - Docker with Compose v2 (Docker Desktop or OrbStack on macOS)
 
 ```bash
@@ -83,6 +84,25 @@ uv run mypy                                                        # strict type
 - Integration tests use `TEST_DATABASE_URL` (must end in `_test`). If it's unreachable,
   they are **skipped** locally; with `REQUIRE_DB=1` (CI), they **fail** instead.
 - New migration: `uv run alembic revision --autogenerate -m "..."`. Always review it before committing.
+
+### Frontend (`frontend/`)
+
+```bash
+cd frontend && pnpm install
+pnpm dev                 # http://localhost:5173 (needs the API on :8000)
+pnpm test                # Vitest + Testing Library + MSW
+pnpm lint                # oxlint (warnings fail)
+pnpm typecheck           # strict TypeScript
+pnpm format:check        # Prettier
+pnpm build               # production bundle in dist/
+```
+
+- In development the browser calls `/api` and `/health` on Vite, which proxies them
+  to FastAPI, so no CORS is involved. Point the proxy elsewhere with
+  `VITE_API_PROXY_TARGET=http://localhost:8001 pnpm dev`.
+- For a separately deployed frontend, build with `VITE_API_BASE_URL=https://api.example.com`.
+- Tests mock the network with MSW and fail on any request without a handler,
+  so they never depend on a running backend.
 - The app **refuses to start** without `APP_ENV`, or with `AUTH_MODE=dev` in production.
 - Every response carries `X-Request-ID`. Errors use one envelope:
   `{"error": {"code", "message", "details", "request_id"}}`.

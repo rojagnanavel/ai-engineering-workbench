@@ -1,0 +1,108 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f7f7f8;
+  --fg: #1d1d20;
+  --muted: #6b6b76;
+  --card: #ffffff;
+  --border: #e2e2e6;
+  --ok: #1a7f37;
+  --bad: #c62828;
+  --pending: #8a6d00;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  line-height: 1.5;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111114;
+    --fg: #ececf1;
+    --muted: #9a9aa6;
+    --card: #1a1a1f;
+    --border: #2c2c33;
+    --ok: #4ac26b;
+    --bad: #ff6b6b;
+    --pending: #e3b341;
+  }
+}
+
+body {
+  margin: 0;
+}
+
+.app-header,
+main {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.app-header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.tagline {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 1.25rem 1.5rem;
+}
+
+.card h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.1rem;
+}
+
+dl {
+  margin: 0;
+}
+
+.status-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.status-row dd {
+  margin: 0;
+}
+
+.badge {
+  font-weight: 600;
+}
+
+.badge-ok {
+  color: var(--ok);
+}
+
+.badge-bad {
+  color: var(--bad);
+}
+
+.badge-pending {
+  color: var(--pending);
+}
+
+.error-text {
+  margin: 0.75rem 0 0;
+  color: var(--bad);
+}
+
+.request-id {
+  color: var(--muted);
+  font-family: ui-monospace, monospace;
+  font-size: 0.85em;
+}

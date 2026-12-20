@@ -31,6 +31,9 @@ playwright-report/
 test-results/
 blob-report/
 
+# --- Claude Code local preview config
+.claude/launch.json
+
 # --- Editors & OS -----------------------------------------------------------
 .DS_Store
 .idea/
