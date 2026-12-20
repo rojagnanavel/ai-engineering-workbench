@@ -1,7 +1,11 @@
 """Experiment, execution and model-run lifecycle (TDD §4, §7; ADR-013, ADR-014)."""
 
-from collections.abc import Iterable
+import uuid
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime
 from enum import StrEnum
+from typing import Any, Protocol
 
 
 class ModelRunStatus(StrEnum):
@@ -81,3 +85,83 @@ def derive_execution_status(run_states: Iterable[ModelRunStatus]) -> ExecutionSt
     if completed == 0:
         return ExecutionStatus.FAILED
     return ExecutionStatus.PARTIALLY_FAILED
+
+
+# --- Experiment definition (the user's editable latest version) --------------------
+
+
+@dataclass(frozen=True, slots=True)
+class ModelSelection:
+    """One selected model and its generation settings, in display order."""
+
+    model_id: uuid.UUID
+    settings: Mapping[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class ExperimentDraft:
+    """What a user submits to save an experiment. Validated on construction.
+
+    These are shape rules only. Rules that need the catalogue or settings (the
+    model exists and isn't retired, the parameters fit its capabilities, at most
+    N models) belong to the use case in step 3.3.
+    """
+
+    name: str
+    prompt: str
+    models: Sequence[ModelSelection]
+    system_prompt: str | None = None
+
+    def __post_init__(self) -> None:
+        validate_name(self.name)
+        if not self.prompt.strip():
+            raise ValueError("prompt must not be empty")
+        if not self.models:
+            raise ValueError("select at least one model")
+        ids = [selection.model_id for selection in self.models]
+        if len(set(ids)) != len(ids):
+            raise ValueError("each model can be selected only once")
+
+
+@dataclass(frozen=True, slots=True)
+class Experiment:
+    id: uuid.UUID
+    owner_id: uuid.UUID
+    name: str
+    prompt: str
+    system_prompt: str | None
+    models: tuple[ModelSelection, ...]
+    created_at: datetime
+    updated_at: datetime
+
+
+NAME_MAX_LENGTH = 200
+
+
+def validate_name(name: str) -> None:
+    if not 1 <= len(name.strip()) <= NAME_MAX_LENGTH:
+        raise ValueError(f"name must be 1 to {NAME_MAX_LENGTH} characters")
+
+
+class UnknownModelError(Exception):
+    """A selected model ID isn't in the catalogue."""
+
+
+class ExperimentRepository(Protocol):
+    """Experiments of ONE owner. The owner is fixed when the repository is created.
+
+    There is deliberately no way to pass a different user ID per call: code that
+    holds this repository can only ever see its owner's experiments. Another
+    user's experiment behaves exactly like one that doesn't exist (None / False),
+    so the API can return 404 without revealing that the ID is real.
+    """
+
+    async def add(self, draft: ExperimentDraft) -> Experiment: ...
+
+    async def get(self, experiment_id: uuid.UUID) -> Experiment | None: ...
+
+    async def list_recent(self, limit: int = 20) -> list[Experiment]: ...
+
+    async def rename(self, experiment_id: uuid.UUID, name: str) -> Experiment | None: ...
+
+    async def delete(self, experiment_id: uuid.UUID) -> bool: ...

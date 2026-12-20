@@ -6,7 +6,7 @@ A developer workspace for systematic, observable and reproducible experiments
 across AI model providers. Configure → run → inspect → compare → save → rerun.
 
 > **Status:** Phase 1, Milestone 1 (repository and local foundation).
-> Milestone 2 in progress. Step 2.3: experiment, execution, model-run and event tables.
+> Milestone 2 (persistence and identity) complete. Next: Milestone 3 (first mocked end-to-end experiment).
 
 ## Source documents
 

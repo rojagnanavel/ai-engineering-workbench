@@ -36,3 +36,17 @@ later table, so they are recorded once rather than rediscovered per migration.
 - The local, CI and production databases must run PostgreSQL ≥ 18.
 - Integration tests rebuild the schema once per session and `TRUNCATE` after each test,
   so tests are independent and fast.
+
+## Addendum (step 2.4, 2026-12-20): owner-scoped repositories
+- A user-data repository is **constructed with its owner** (`SqlExperimentRepository(session,
+  owner_id)`). No method takes a user ID, so no call site can pass the wrong one.
+- Another user's record behaves exactly like a missing one (`None` / `False`). The API maps both
+  to `404`, so it never confirms that someone else's ID exists.
+- Child rows without their own `user_id` (`experiment_model_configs`) are read only for parent
+  IDs that an owner-scoped query has returned.
+- **SQL tripwire test:** it captures every statement the repository sends and fails if any
+  statement on `experiments` lacks the `user_id` filter. In its first run it caught an unscoped
+  `refresh()` re-read, now replaced by `RETURNING`. Removing the owner filter from `get`
+  temporarily made both the isolation test and the tripwire fail.
+- PostgreSQL row-level security (TDD §4, "consider as defence in depth") is not adopted yet.
+  It's worth revisiting with Supabase in M4.

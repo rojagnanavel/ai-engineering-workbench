@@ -45,6 +45,9 @@ class ExperimentRow(Base):
     """The user's editable definition: name, prompts and selected models (latest config)."""
 
     __tablename__ = "experiments"
+    # Server-generated values (id, timestamps) come back in the INSERT/UPDATE's
+    # RETURNING clause, so no follow-up SELECT is needed to read them.
+    __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012  (SQLAlchemy's declared type)
     __table_args__ = (
         # Target of executions' composite FK (id, user_id): proves ownership in the schema.
         UniqueConstraint("id", "user_id", name="uq_experiments_id_user_id"),
