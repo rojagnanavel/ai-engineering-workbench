@@ -38,3 +38,16 @@ def test_docs_are_disabled_in_production() -> None:
 
 def test_docs_are_available_outside_production(client: TestClient) -> None:
     assert client.get("/openapi.json").status_code == 200
+
+
+def test_ready_reports_unavailable_database_without_leaking_details(client: TestClient) -> None:
+    # The unit-test DATABASE_URL points at a closed port (see conftest).
+    response = client.get("/health/ready")
+    assert response.status_code == 503
+    assert response.json() == {"status": "not_ready", "checks": {"database": "unavailable"}}
+    assert "127.0.0.1" not in response.text
+
+
+def test_live_stays_ok_when_database_is_down(client: TestClient) -> None:
+    # Liveness must not depend on the database, or an outage would cause restart loops.
+    assert client.get("/health/live").status_code == 200

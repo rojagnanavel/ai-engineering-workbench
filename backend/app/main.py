@@ -7,6 +7,9 @@ settings, and nothing reads the environment at import time.
 Run locally:  uv run uvicorn --factory app.main:create_app --reload
 """
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -15,6 +18,24 @@ from app.core.config import Settings, get_settings
 from app.core.errors import ErrorEnvelope, register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.infrastructure.persistence.database import create_engine, create_session_factory
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    # One engine (connection pool) per process. It is created here rather than at
+    # import time, and disposed on shutdown so connections close cleanly.
+    # Startup does not require the database to be up: the API starts and
+    # /health/ready reports the outage. That matters during rolling deploys and
+    # database restarts.
+    settings: Settings = app.state.settings
+    engine = create_engine(settings)
+    app.state.db_engine = engine
+    app.state.db_sessions = create_session_factory(engine)
+    try:
+        yield
+    finally:
+        await engine.dispose()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -31,6 +52,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
         openapi_url="/openapi.json" if docs_enabled else None,
         responses={422: {"model": ErrorEnvelope}, 500: {"model": ErrorEnvelope}},
+        lifespan=lifespan,
     )
     app.state.settings = settings
 

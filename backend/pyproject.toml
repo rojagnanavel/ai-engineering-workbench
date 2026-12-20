@@ -4,9 +4,12 @@ version = "0.1.0"
 description = "AI Engineering Workbench backend: FastAPI API and worker (modular monolith)"
 requires-python = ">=3.13,<3.14"
 dependencies = [
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
     "fastapi>=0.168.3",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
+    "sqlalchemy[asyncio]>=2.1.10",
     "uvicorn[standard]>=0.58.0",
 ]
 
@@ -54,11 +57,14 @@ known-first-party = ["app", "tests"]
 python_version = "3.13"
 strict = true
 plugins = ["pydantic.mypy"]
-files = ["app", "tests"]
+files = ["app", "tests", "migrations"]
 
 # --- Tests ------------------------------------------------------------------
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+markers = [
+  "integration: needs a real PostgreSQL (docker compose up -d); skipped if unreachable unless REQUIRE_DB=1",
+]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"

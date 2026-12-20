@@ -4,7 +4,7 @@ A developer workspace for systematic, observable and reproducible experiments
 across AI model providers. Configure → run → inspect → compare → save → rerun.
 
 > **Status:** Phase 1, Milestone 1 (repository and local foundation).
-> Step 1.2 done: backend skeleton (no database or domain code yet).
+> Step 1.3: PostgreSQL via Docker Compose, async engine, Alembic baseline, readiness probe.
 
 ## Source documents
 
@@ -44,24 +44,37 @@ docs/
 
 _Filled in as each Milestone 1 step lands._
 
-Prerequisites: [uv](https://docs.astral.sh/uv/) (it installs and pins Python 3.13 from
-`backend/.python-version`).
+Prerequisites:
+- [uv](https://docs.astral.sh/uv/) (it installs and pins Python 3.13 from `backend/.python-version`)
+- Docker with Compose v2 (Docker Desktop or OrbStack on macOS)
 
 ```bash
 cp .env.example .env
+docker compose up -d          # PostgreSQL 18 on 127.0.0.1:5432 (+ workbench_test database)
+docker compose ps             # wait for "healthy"
 ```
+
+> The test database is created by `docker/postgres/init` only when the volume is
+> first initialised. To start from scratch: `docker compose down -v` (deletes local data).
 
 ### Backend (`backend/`)
 
 ```bash
 cd backend && uv sync                                              # install locked deps
 uv run uvicorn --factory app.main:create_app --reload --port 8000  # API on :8000
-uv run pytest                                                      # tests
+uv run alembic upgrade head                                        # apply migrations
+uv run pytest                                                      # all tests
+uv run pytest -m "not integration"                                 # unit tests only, no DB
 uv run ruff check . && uv run ruff format --check .                # lint + format
 uv run mypy                                                        # strict type check
 ```
 
-- Liveness: `GET /health/live`. API docs at `/docs` (disabled in production).
+- Probes: `GET /health/live` (process up, never touches the DB) and
+  `GET /health/ready` (503 while PostgreSQL is unreachable). API docs at `/docs`
+  (disabled in production).
+- Integration tests use `TEST_DATABASE_URL` (must end in `_test`). If it's unreachable,
+  they are **skipped** locally; with `REQUIRE_DB=1` (CI), they **fail** instead.
+- New migration: `uv run alembic revision --autogenerate -m "..."`. Always review it before committing.
 - The app **refuses to start** without `APP_ENV`, or with `AUTH_MODE=dev` in production.
 - Every response carries `X-Request-ID`. Errors use one envelope:
   `{"error": {"code", "message", "details", "request_id"}}`.

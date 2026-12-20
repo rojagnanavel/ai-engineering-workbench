@@ -10,7 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal, Self
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 # backend/app/core/config.py -> parents[3] is the repository root.
@@ -34,6 +34,9 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",  # the shared .env also holds frontend/docker variables
         frozen=True,  # settings never change after startup
+        # A startup ValidationError would otherwise print every raw input value,
+        # including the database password, into crash logs.
+        hide_input_in_errors=True,
     )
 
     # Deliberately has no default. If a deploy forgets APP_ENV, startup fails;
@@ -46,12 +49,30 @@ class Settings(BaseSettings):
     cors_allowed_origins: Annotated[list[str], NoDecode] = Field(default_factory=list)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
+    # SecretStr keeps the password out of repr(), logs and tracebacks. Read it
+    # with .get_secret_value() only where the engine is created.
+    database_url: SecretStr
+    db_pool_size: int = Field(default=5, ge=1, le=50)
+    db_max_overflow: int = Field(default=5, ge=0, le=50)
+    # Bounds how long a request waits for a free pooled connection, and how long
+    # a connection attempt may take. Fail fast rather than pile up requests.
+    db_pool_timeout_seconds: float = Field(default=5.0, gt=0)
+    db_connect_timeout_seconds: float = Field(default=5.0, gt=0)
+
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
         # Accept the human-friendly "a,b" form used in .env files.
         if isinstance(value, str):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
+        return value
+
+    @field_validator("database_url")
+    @classmethod
+    def _require_async_driver(cls, value: SecretStr) -> SecretStr:
+        # The whole backend is async; a sync driver URL would block the event loop.
+        if not value.get_secret_value().startswith("postgresql+asyncpg://"):
+            raise ValueError("DATABASE_URL must use the postgresql+asyncpg:// scheme")
         return value
 
     @model_validator(mode="after")
