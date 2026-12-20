@@ -4,7 +4,7 @@ A developer workspace for systematic, observable and reproducible experiments
 across AI model providers. Configure → run → inspect → compare → save → rerun.
 
 > **Status:** Phase 1, Milestone 1 (repository and local foundation).
-> Step 1.5: frontend skeleton (React + Vite) showing live API and database status.
+> Step 1.6: authentication boundary with a dev-only verifier. Next: 1.7 CI.
 
 ## Source documents
 
@@ -104,6 +104,10 @@ pnpm build               # production bundle in dist/
 - Tests mock the network with MSW and fail on any request without a handler,
   so they never depend on a running backend.
 - The app **refuses to start** without `APP_ENV`, or with `AUTH_MODE=dev` in production.
+- **Auth (development):** protected routes need `Authorization: Bearer $DEV_AUTH_TOKEN`
+  (default `dev-local-token`), which maps to the fixed subject `DEV_AUTH_SUBJECT`.
+  Production refuses `AUTH_MODE=dev`, and `AUTH_MODE=supabase` refuses to start
+  until Milestone 4, so there is no state in which requests go unverified.
 - Every response carries `X-Request-ID`. Errors use one envelope:
   `{"error": {"code", "message", "details", "request_id"}}`.
 

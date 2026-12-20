@@ -38,11 +38,27 @@ class AppError(Exception):
     status_code: int = 500
     code: str = "internal_error"
     message: str = "An unexpected error occurred."
+    # Extra response headers, e.g. WWW-Authenticate on a 401 (RFC 9110 requires it).
+    headers: dict[str, str] | None = None
 
     def __init__(self, message: str | None = None, *, details: Any | None = None) -> None:
         super().__init__(message or self.message)
         self.message = message or self.message
         self.details = details
+
+
+class UnauthenticatedError(AppError):
+    """No credentials, or credentials that don't verify (401).
+
+    Deliberately vague: the message never says *why* a token was rejected
+    (expired? wrong signature? unknown user?), because that helps attackers
+    probe the verifier. The reason goes to server logs instead.
+    """
+
+    status_code = 401
+    code = "unauthenticated"
+    message = "Authentication required."
+    headers = {"WWW-Authenticate": "Bearer"}  # noqa: RUF012  (read-only class constant)
 
 
 class NotFoundError(AppError):
@@ -90,7 +106,10 @@ _HTTP_CODES = {
 async def _handle_app_error(_: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, AppError):  # narrows the type for mypy
         raise exc
-    return error_response(exc.status_code, exc.code, exc.message, exc.details)
+    response = error_response(exc.status_code, exc.code, exc.message, exc.details)
+    if exc.headers:
+        response.headers.update(exc.headers)
+    return response
 
 
 async def _handle_http_exception(_: Request, exc: Exception) -> JSONResponse:

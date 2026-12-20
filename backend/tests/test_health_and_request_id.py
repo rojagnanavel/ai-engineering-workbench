@@ -1,3 +1,4 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
@@ -29,7 +30,9 @@ def test_unsafe_incoming_request_id_is_replaced(client: TestClient) -> None:
     assert len(response.headers["X-Request-ID"]) == 32  # uuid4 hex
 
 
-def test_docs_are_disabled_in_production() -> None:
+def test_docs_are_disabled_in_production(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Production requires real auth, which arrives in M4; stub the verifier factory here.
+    monkeypatch.setattr("app.main.build_auth_verifier", lambda _settings: object())
     prod = create_app(make_settings(app_env="production", auth_mode="supabase"))
     with TestClient(prod) as client:
         assert client.get("/docs").status_code == 404

@@ -25,3 +25,14 @@ but doesn't define a format.
 - M1–M3 exercise the real authorisation path (`current_user` dependency, ownership checks);
   only identity *verification* is stubbed.
 - Fail-closed misconfiguration: a forgotten dev flag stops the deploy rather than shipping.
+
+## Implementation notes (step 1.6, 2026-12-20)
+- Boundary: `app/core/auth/` with `Principal`, the `AuthVerifier` protocol and
+  `InvalidCredentialsError`. Routes depend on `CurrentPrincipal` (`app/api/deps.py`).
+- `DevAuthVerifier` compares tokens in constant time and refuses construction when
+  `APP_ENV=production`, a second guard behind the settings validator.
+- `build_auth_verifier` runs in `create_app`, before serving traffic.
+  `AUTH_MODE=supabase` raises `NotImplementedError` until M4, so **production cannot
+  start until real verification exists**. This is deliberate: fail closed.
+- Every authentication failure returns the same 401 envelope (`code: unauthenticated`,
+  `WWW-Authenticate: Bearer`). The rejection reason is logged server-side; the token never is.

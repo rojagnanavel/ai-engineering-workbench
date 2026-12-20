@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     app_env: AppEnv
 
     auth_mode: AuthMode = AuthMode.DEV
+    # Used only when AUTH_MODE=dev (ADR-012). Not a real secret: it unlocks a
+    # fixed local identity in development and is refused in production.
+    dev_auth_token: SecretStr = SecretStr("dev-local-token")
+    dev_auth_subject: str = Field(default="dev-user", min_length=1, max_length=255)
     live_providers_enabled: bool = False
 
     cors_allowed_origins: Annotated[list[str], NoDecode] = Field(default_factory=list)

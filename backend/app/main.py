@@ -14,6 +14,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import health
+from app.core.auth.factory import build_auth_verifier
 from app.core.config import Settings, get_settings
 from app.core.errors import ErrorEnvelope, register_exception_handlers
 from app.core.logging import configure_logging
@@ -55,6 +56,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = settings
+    # Built here, before serving any traffic: a bad AUTH_MODE fails the deploy.
+    app.state.auth_verifier = build_auth_verifier(settings)
 
     register_exception_handlers(app)
 

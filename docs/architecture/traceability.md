@@ -5,7 +5,7 @@ PRD (review finding C1). Update the "Implemented in" column as steps land.
 
 | PRD | Requirement | Design (TDD § / ADR) | Implemented in |
 |---|---|---|---|
-| FR-01 | Account access | §9, ADR-005, ADR-012 | 1.6 (boundary), M4 |
+| FR-01 | Account access | §9, ADR-005, ADR-012 | 1.6 (boundary, done), M4 |
 | FR-02 | Provider credentials | §9, ADR-006 | M4 |
 | FR-03 | Credential protection | §9, ADR-006 | M4 |
 | FR-04 | Model selection (≤5, configurable) | §3, ADR-003 | 2.2, 3.3 |
