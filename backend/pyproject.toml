@@ -55,6 +55,8 @@ known-first-party = ["app", "tests"]
 [tool.ruff.lint.per-file-ignores]
 # assert is the point of tests; fake secret-looking strings are deliberate test inputs.
 "tests/**" = ["S101", "S105", "S106"]
+# Generated migrations contain long SQL literals (CHECK expressions) that can't be wrapped.
+"migrations/versions/*" = ["E501"]
 
 # --- Types ------------------------------------------------------------------
 [tool.mypy]

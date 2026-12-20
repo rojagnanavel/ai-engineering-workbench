@@ -24,3 +24,21 @@
 ## Consequences
 - Gap-free, commit-ordered sequences, so SSE replay can't skip events.
 - One extra write per run. Never double-bills a run because of a worker crash.
+
+## Implementation notes (step 2.3, 2026-12-20)
+- `executions.event_seq` plus `append_event()` (`repositories/events.py`): an
+  `UPDATE ... RETURNING` on the execution row, then the insert, in the caller's transaction.
+  Tests prove 20 concurrent appends yield exactly 1..20, and that a second writer blocks
+  until the first commits.
+- `execution_events` uses primary key `(execution_id, sequence)` instead of a separate UUID
+  `id` (TDD §5 listed both). The sequence is the SSE event ID, and replay is a range scan on
+  the primary key, so a UUID would only add an unused index.
+- `model_runs.submitted_at`, `lease_owner`, `lease_expires_at` and `attempt_count` exist.
+  The claim and reaper logic that uses them is step 3.4.
+- `executions.idempotency_key` is unique per `user_id`, and `request_fingerprint` (SHA-256 of
+  the canonical request body) supports ADR-010's "same key, different body → 409".
+- Ownership is a schema property: composite FKs tie an execution's `user_id` to its
+  experiment's owner, and an event's run to the same execution.
+- Deliberately not yet added: cost columns (M6, with pricing), cancellation request
+  columns (FR-09, with cancel), and `experiments.deleted_at` (the retention policy is still open;
+  deletion is hard and cascades).
