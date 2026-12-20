@@ -1,0 +1,21 @@
+# PRD → design → implementation traceability
+
+This corrects the TDD §12 traceability list, whose FR numbers predate the current
+PRD (review finding C1). Update the "Implemented in" column as steps land.
+
+| PRD | Requirement | Design (TDD § / ADR) | Implemented in |
+|---|---|---|---|
+| FR-01 | Account access | §9, ADR-005, ADR-012 | 1.6 (boundary), M4 |
+| FR-02 | Provider credentials | §9, ADR-006 | M4 |
+| FR-03 | Credential protection | §9, ADR-006 | M4 |
+| FR-04 | Model selection (≤5, configurable) | §3, ADR-003 | 2.2, 3.3 |
+| FR-05 | Per-model settings | §2, §3 | 3.3 |
+| FR-06 | Concurrent execution | §7, ADR-004 | 3.4 |
+| FR-07 | Progressive results / streaming | §7, ADR-009, ADR-014 | 3.4, 3.6, 3.7 |
+| FR-08 | Partial failure | §7 | 3.4 |
+| FR-09 | Cancellation | §7 | M7 (basic cancel: to schedule) |
+| FR-10 | Comparison | §6 | M6 |
+| FR-11 | Persistence | §4, §5, ADR-010 | 2.3, 3.3 |
+| FR-12 | Rerun | §4, ADR-011 | M6 |
+| FR-13 | History search/filter/sort | §6, ADR-013 | M6 |
+| FR-14 | Testability | §2, §10 | every step; E2E 3.8 |

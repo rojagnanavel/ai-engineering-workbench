@@ -1,0 +1,43 @@
+# --- Secrets & local config -------------------------------------------------
+# Real environment files are never committed (TDD §10). Only .env.example is.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# --- Python (backend) -------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# --- Node (frontend, e2e) ---------------------------------------------------
+node_modules/
+.pnpm-store/
+frontend/dist/
+*.tsbuildinfo
+playwright-report/
+test-results/
+blob-report/
+
+# --- Editors & OS -----------------------------------------------------------
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# --- Local runtime data -----------------------------------------------------
+*.log
+.docker-data/
