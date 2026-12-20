@@ -1,0 +1,52 @@
+"""API process entrypoint.
+
+Uses an app *factory* rather than a module-level `app = FastAPI()`. Importing
+this module therefore has no side effects: tests build apps with explicit
+settings, and nothing reads the environment at import time.
+
+Run locally:  uv run uvicorn --factory app.main:create_app --reload
+"""
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api import health
+from app.core.config import Settings, get_settings
+from app.core.errors import ErrorEnvelope, register_exception_handlers
+from app.core.logging import configure_logging
+from app.core.middleware import RequestContextMiddleware
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    configure_logging(settings.log_level)
+
+    # Interactive API docs are a convenience for development. They are off in
+    # production so the attack surface isn't published.
+    docs_enabled = not settings.is_production
+    app = FastAPI(
+        title="AI Engineering Workbench API",
+        version="0.1.0",
+        docs_url="/docs" if docs_enabled else None,
+        redoc_url=None,
+        openapi_url="/openapi.json" if docs_enabled else None,
+        responses={422: {"model": ErrorEnvelope}, 500: {"model": ErrorEnvelope}},
+    )
+    app.state.settings = settings
+
+    register_exception_handlers(app)
+
+    # Middleware order: the last one added is the outermost. RequestContext
+    # must be outermost so that every response, even a CORS preflight or a 500,
+    # gets a request ID.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_allowed_origins,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "Last-Event-ID"],
+        expose_headers=["X-Request-ID"],
+    )
+    app.add_middleware(RequestContextMiddleware)
+
+    app.include_router(health.router)
+    return app

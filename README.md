@@ -4,7 +4,7 @@ A developer workspace for systematic, observable and reproducible experiments
 across AI model providers. Configure → run → inspect → compare → save → rerun.
 
 > **Status:** Phase 1, Milestone 1 (repository and local foundation).
-> No application code yet.
+> Step 1.2 done: backend skeleton (no database or domain code yet).
 
 ## Source documents
 
@@ -44,9 +44,27 @@ docs/
 
 _Filled in as each Milestone 1 step lands._
 
+Prerequisites: [uv](https://docs.astral.sh/uv/) (it installs and pins Python 3.13 from
+`backend/.python-version`).
+
 ```bash
 cp .env.example .env
 ```
+
+### Backend (`backend/`)
+
+```bash
+cd backend && uv sync                                              # install locked deps
+uv run uvicorn --factory app.main:create_app --reload --port 8000  # API on :8000
+uv run pytest                                                      # tests
+uv run ruff check . && uv run ruff format --check .                # lint + format
+uv run mypy                                                        # strict type check
+```
+
+- Liveness: `GET /health/live`. API docs at `/docs` (disabled in production).
+- The app **refuses to start** without `APP_ENV`, or with `AUTH_MODE=dev` in production.
+- Every response carries `X-Request-ID`. Errors use one envelope:
+  `{"error": {"code", "message", "details", "request_id"}}`.
 
 ## Engineering conventions
 
