@@ -69,3 +69,12 @@ def test_validation_errors_do_not_echo_inputs() -> None:
     with pytest.raises(ValidationError) as excinfo:
         make_settings(app_env="production", database_url="postgresql+asyncpg://u:hunter2@h/db")
     assert "hunter2" not in str(excinfo.value)
+
+
+def test_production_refuses_mock_provider() -> None:
+    with pytest.raises(ValidationError, match="MOCK_PROVIDER_ENABLED is not allowed"):
+        make_settings(app_env="production", auth_mode="supabase", mock_provider_enabled=True)
+
+
+def test_mock_provider_is_off_by_default() -> None:
+    assert make_settings().mock_provider_enabled is False

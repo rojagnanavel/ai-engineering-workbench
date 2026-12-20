@@ -37,6 +37,8 @@ COPY --from=build /opt/venv /opt/venv
 # runs its schema changes (the compose `migrate` service).
 COPY alembic.ini ./
 COPY migrations ./migrations
+# The reviewed catalogue ships with the code that validates it (ADR-012).
+COPY catalogue ./catalogue
 
 USER workbench
 EXPOSE 8000

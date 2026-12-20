@@ -36,3 +36,16 @@ but doesn't define a format.
   start until real verification exists**. This is deliberate: fail closed.
 - Every authentication failure returns the same 401 envelope (`code: unauthenticated`,
   `WWW-Authenticate: Bearer`). The rejection reason is logged server-side; the token never is.
+
+## Implementation notes (step 2.2, 2026-12-20)
+- Seed file: `backend/catalogue/models.yaml` (format `version: 1`), validated by Pydantic
+  with `extra="forbid"` before any database access. YAML is read with `safe_load` only.
+- `MOCK_PROVIDER_ENABLED` (default **false**) gates mock models twice: at seed time and in
+  `GET /api/v1/models`. Settings refuse it when `APP_ENV=production`.
+- The seed is idempotent and runs in one transaction behind a PostgreSQL advisory lock, so
+  concurrent deploys don't conflict. It reports inserted, updated, unchanged and skipped models.
+- Entries are never deleted: the seed refuses to run if a database model is missing from the
+  file. Retire it with `status: retired` instead.
+- Real-provider entries require `capabilities_verified_at`. Only mock models are seeded until
+  Milestone 5, when adapters verify real model IDs and limits.
+- The compose `migrate` service runs `alembic upgrade head && python -m app.seed_catalogue`.

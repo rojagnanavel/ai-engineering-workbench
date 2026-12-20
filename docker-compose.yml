@@ -44,7 +44,9 @@ services:
 
   migrate:
     <<: *backend
-    command: ["alembic", "upgrade", "head"]
+    # Schema first, then catalogue data. Both are idempotent, so this is safe on
+    # every `up`. If either fails, api and worker don't start.
+    command: ["sh", "-c", "alembic upgrade head && python -m app.seed_catalogue"]
     restart: "no"
     depends_on:
       postgres:

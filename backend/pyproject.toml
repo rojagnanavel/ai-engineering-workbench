@@ -10,6 +10,7 @@ dependencies = [
     "fastapi>=0.168.3",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
+    "pyyaml>=6.0.5",
     "sqlalchemy[asyncio]>=2.1.10",
     "uvicorn[standard]>=0.58.0",
 ]
@@ -22,6 +23,7 @@ dev = [
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
     "ruff>=0.17.8",
+    "types-pyyaml>=6.0.12.20261220",
 ]
 
 [build-system]
@@ -83,7 +85,7 @@ name = "domain is pure: no frameworks, no persistence, no transport"
 type = "forbidden"
 source_modules = ["app.domain"]
 forbidden_modules = [
-  "app.api", "app.infrastructure", "app.main", "app.worker",
+  "app.api", "app.infrastructure", "app.main", "app.worker", "app.seed_catalogue",
   "fastapi", "starlette", "sqlalchemy", "alembic", "asyncpg",
 ]
 
@@ -91,13 +93,13 @@ forbidden_modules = [
 name = "core is foundational: it must not depend on API routes or infrastructure"
 type = "forbidden"
 source_modules = ["app.core"]
-forbidden_modules = ["app.api", "app.infrastructure", "app.main", "app.worker"]
+forbidden_modules = ["app.api", "app.infrastructure", "app.main", "app.worker", "app.seed_catalogue"]
 
 [[tool.importlinter.contracts]]
 name = "infrastructure must not depend on API routes or entrypoints"
 type = "forbidden"
 source_modules = ["app.infrastructure"]
-forbidden_modules = ["app.api", "app.main", "app.worker"]
+forbidden_modules = ["app.api", "app.main", "app.worker", "app.seed_catalogue"]
 
 [[tool.importlinter.contracts]]
 name = "API routes must not depend on the worker process"

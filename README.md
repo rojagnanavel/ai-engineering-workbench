@@ -6,7 +6,7 @@ A developer workspace for systematic, observable and reproducible experiments
 across AI model providers. Configure → run → inspect → compare → save → rerun.
 
 > **Status:** Phase 1, Milestone 1 (repository and local foundation).
-> Milestone 2 in progress. Step 2.1: users, model catalogue and provider-connection tables.
+> Milestone 2 in progress. Step 2.2: curated model catalogue, seed command and `GET /api/v1/models`.
 
 ## Source documents
 
@@ -79,6 +79,7 @@ uv run pytest -m "not integration"                                 # unit tests 
 uv run ruff check . && uv run ruff format --check .                # lint + format
 uv run mypy                                                        # strict type check
 uv run lint-imports                                                # architecture contracts
+uv run python -m app.seed_catalogue                                # load catalogue/models.yaml (idempotent)
 ```
 
 - Probes: `GET /health/live` (process up, never touches the DB) and

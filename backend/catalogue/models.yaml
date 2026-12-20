@@ -1,0 +1,79 @@
+# Curated model catalogue (ADR-003, ADR-012). Loaded by: python -m app.seed_catalogue
+#
+# This file is the source of truth for which models the workbench offers.
+# The seed command upserts it into the `models` table and is safe to re-run.
+#
+# Rules (enforced by the seed's validation, so mistakes fail before touching the DB):
+# - (provider, provider_model_id) is the identity of a model. Never rename it:
+#   add a new entry instead, because past runs reference the old one forever.
+# - Never delete an entry. Set `status: retired` so history stays readable.
+#   The seed refuses to run if a model in the database is missing here.
+# - Real-provider entries need `capabilities_verified_at`: the date someone checked
+#   the limits and parameters against the provider's documentation.
+# - `mock` entries must not list `production` in `environments`.
+#
+# Real provider models (OpenAI, Anthropic, Google) are added in Milestone 5, together
+# with their adapters, so their IDs and limits are verified against live APIs.
+
+version: 1
+
+models:
+  - provider: mock
+    provider_model_id: mock-fast
+    display_name: Mock Fast
+    description: Deterministic mock. Streams quickly; always succeeds.
+    status: active
+    environments: [development, test]
+    context_window: 8192
+    max_output_tokens: 1024
+    capabilities:
+      streaming: true
+      system_prompt: true
+      parameters:
+        temperature: { min: 0, max: 2, default: 1 }
+        top_p: { min: 0, max: 1, default: 1 }
+        max_output_tokens: { min: 1, max: 1024, default: 512 }
+
+  - provider: mock
+    provider_model_id: mock-slow
+    display_name: Mock Slow
+    description: Deterministic mock. Streams slowly, to exercise progressive results.
+    status: active
+    environments: [development, test]
+    context_window: 8192
+    max_output_tokens: 1024
+    capabilities:
+      streaming: true
+      system_prompt: true
+      parameters:
+        temperature: { min: 0, max: 1, default: 0.7 }
+        max_output_tokens: { min: 1, max: 1024, default: 512 }
+
+  - provider: mock
+    provider_model_id: mock-failing
+    display_name: Mock Failing
+    description: Deterministic mock. Fails mid-stream, to exercise partial failure.
+    status: active
+    environments: [development, test]
+    context_window: 4096
+    max_output_tokens: 512
+    capabilities:
+      streaming: true
+      system_prompt: false
+      parameters:
+        max_output_tokens: { min: 1, max: 512, default: 256 }
+
+  - provider: mock
+    provider_model_id: mock-legacy
+    display_name: Mock Legacy
+    description: Deterministic mock in its deprecation period, to exercise the warning.
+    status: deprecated
+    environments: [development, test]
+    context_window: 2048
+    max_output_tokens: 256
+    capabilities:
+      streaming: false
+      system_prompt: true
+      parameters:
+        temperature: { min: 0, max: 1, default: 0.5 }
+        max_output_tokens: { min: 1, max: 256, default: 128 }

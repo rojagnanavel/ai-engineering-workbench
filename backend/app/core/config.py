@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     dev_auth_token: SecretStr = SecretStr("dev-local-token")
     dev_auth_subject: str = Field(default="dev-user", min_length=1, max_length=255)
     live_providers_enabled: bool = False
+    # Deterministic mock models (ADR-012). Off unless set: a deployment that
+    # forgets this flag never shows fake models. Refused in production.
+    mock_provider_enabled: bool = False
 
     cors_allowed_origins: Annotated[list[str], NoDecode] = Field(default_factory=list)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
@@ -93,6 +96,8 @@ class Settings(BaseSettings):
         if self.app_env is AppEnv.PRODUCTION:
             if self.auth_mode is AuthMode.DEV:
                 raise ValueError("AUTH_MODE=dev is not allowed when APP_ENV=production")
+            if self.mock_provider_enabled:
+                raise ValueError("MOCK_PROVIDER_ENABLED is not allowed when APP_ENV=production")
             if "*" in self.cors_allowed_origins:
                 raise ValueError("Wildcard CORS origin is not allowed in production")
         return self
