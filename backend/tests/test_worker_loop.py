@@ -1,6 +1,7 @@
 """WorkerLoop behaviour, with scripted work sources and no real database or timers to wait on."""
 
 import asyncio
+import logging
 import time
 
 import pytest
@@ -15,6 +16,9 @@ class ScriptedSource:
         self._outcomes = list(outcomes)
         self._stop = stop
         self.calls = 0
+
+    async def close(self) -> None:
+        return None
 
     async def poll(self) -> int:
         self.calls += 1
@@ -45,6 +49,9 @@ async def test_drains_queue_without_sleeping_between_productive_polls() -> None:
 async def test_poll_failure_is_logged_and_retried_not_fatal(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
+    # INFO explicitly: "recovered" is an INFO record, and caplog otherwise inherits
+    # whatever level an earlier test left (the test passed only in the full suite).
+    caplog.set_level(logging.INFO)
     stop = asyncio.Event()
     source = ScriptedSource([ConnectionRefusedError("db down"), ConnectionRefusedError(), 0], stop)
     await make_loop(source).run(stop)
@@ -65,6 +72,9 @@ async def test_stop_interrupts_a_long_sleep_immediately() -> None:
     stop = asyncio.Event()
 
     class NeverStops:
+        async def close(self) -> None:
+            return None
+
         async def poll(self) -> int:
             return 0
 
@@ -82,6 +92,9 @@ async def test_stop_lets_in_flight_poll_finish() -> None:
     finished = asyncio.Event()
 
     class SlowPoll:
+        async def close(self) -> None:
+            return None
+
         async def poll(self) -> int:
             stop.set()  # shutdown requested mid-work
             await asyncio.sleep(0.05)

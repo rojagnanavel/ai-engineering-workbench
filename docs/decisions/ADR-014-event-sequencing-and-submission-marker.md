@@ -42,3 +42,22 @@
 - Deliberately not yet added: cost columns (M6, with pricing), cancellation request
   columns (FR-09, with cancel), and `experiments.deleted_at` (the retention policy is still open;
   deletion is hard and cascades).
+
+## Implementation notes (step 3.4, 2026-12-21)
+- Claim: `SELECT … FOR UPDATE SKIP LOCKED LIMIT 1` on the partial queued index, then
+  `running` + lease + `attempt_count += 1` + `model_run.started` in one transaction
+  (`SqlRunQueue.claim`). A test holds a lock on the oldest run and proves a second claim takes
+  the next one instead of waiting; without `SKIP LOCKED` it blocks and the test fails.
+- `submitted_at` is committed in its own transaction **before** the adapter is called.
+- Every later write by the worker is `UPDATE … WHERE id AND lease_owner = me AND status =
+  'running'`. If no row matches, the lease was lost: the worker stops and writes nothing
+  (`LeaseLostError`), so a late worker can't overwrite what the reaper decided.
+- Heartbeat every `lease/3` (default lease 30 s), so a slow first token is not mistaken for a
+  crash. Transient heartbeat errors are logged and retried.
+- Reaper (`reap_expired`, every `lease/2` per worker, `SKIP LOCKED` so workers share it):
+  not submitted and attempts remaining → `queued` again (`model_run.queued`
+  `{"requeued": true}`); submitted → `failed` / `outcome_uncertain`, never resent; attempts
+  exhausted (`RUN_MAX_ATTEMPTS`, default 3) → `failed` / `attempts_exhausted`.
+- Lock order is always the run row, then the execution row (via `append_event`), so sibling runs
+  finishing at the same moment can't deadlock. Each terminal transition recomputes
+  `executions.status` (ADR-013) and emits `execution.completed` once.

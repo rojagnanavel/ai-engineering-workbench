@@ -19,10 +19,17 @@ import logging
 import signal
 import sys
 
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.application.execute_run import ExecutorConfig, RunExecutor
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
-from app.infrastructure.persistence.database import create_engine
-from app.infrastructure.workers.loop import IdleWorkSource, WorkerLoop
+from app.infrastructure.persistence.database import create_engine, create_session_factory
+from app.infrastructure.persistence.repositories.runs import SqlRunQueue
+from app.infrastructure.provider_adapters.registry import build_adapter_registry
+from app.infrastructure.workers.credentials import DevCredentialSource
+from app.infrastructure.workers.loop import WorkerLoop
+from app.infrastructure.workers.runs import RunWorkSource, new_worker_id
 
 logger = logging.getLogger("app.worker")
 
@@ -31,7 +38,7 @@ async def run_worker(settings: Settings) -> None:
     engine = create_engine(settings)
     stop = asyncio.Event()
     loop = WorkerLoop(
-        IdleWorkSource(engine),
+        build_work_source(settings, create_session_factory(engine)),
         poll_interval_seconds=settings.worker_poll_interval_seconds,
         max_backoff_seconds=settings.worker_max_backoff_seconds,
     )
@@ -73,6 +80,31 @@ async def run_worker(settings: Settings) -> None:
         for result in results:
             if isinstance(result, Exception):
                 raise result
+
+
+def build_work_source(
+    settings: Settings, sessions: async_sessionmaker[AsyncSession]
+) -> RunWorkSource:
+    config = ExecutorConfig(
+        worker_id=new_worker_id(),
+        lease_seconds=settings.run_lease_seconds,
+        run_timeout_seconds=settings.run_timeout_seconds,
+        flush_interval_seconds=settings.delta_flush_interval_seconds,
+        flush_max_chars=settings.delta_flush_max_chars,
+    )
+    queue = SqlRunQueue(sessions, max_attempts=settings.run_max_attempts)
+    executor = RunExecutor(queue, build_adapter_registry(settings), DevCredentialSource(), config)
+    logger.info(
+        "worker_configured",
+        extra={"ctx": {"worker_id": config.worker_id, "concurrency": settings.worker_concurrency}},
+    )
+    return RunWorkSource(
+        queue,
+        executor,
+        config,
+        concurrency=settings.worker_concurrency,
+        reap_interval_seconds=settings.run_lease_seconds / 2,
+    )
 
 
 def main() -> int:

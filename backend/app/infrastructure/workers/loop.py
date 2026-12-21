@@ -29,6 +29,10 @@ class WorkSource(Protocol):
         """
         ...
 
+    async def close(self) -> None:
+        """Called once after polling stops: finish or hand back in-flight work."""
+        ...
+
 
 class IdleWorkSource:
     """Placeholder until step 3.4: verifies DB connectivity and handles nothing.
@@ -44,6 +48,9 @@ class IdleWorkSource:
     async def poll(self) -> int:
         await ping(self._engine, self._timeout_seconds)
         return 0
+
+    async def close(self) -> None:
+        return None
 
 
 class WorkerLoop:
@@ -94,6 +101,7 @@ class WorkerLoop:
                 failures = 0
             if handled == 0:
                 await _wait_or_stop(stop, self._poll_interval)
+        await self._source.close()
         logger.info("worker_stopped")
 
 

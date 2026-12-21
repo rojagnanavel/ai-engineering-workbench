@@ -11,8 +11,8 @@ PRD (review finding C1). Update the "Implemented in" column as steps land.
 | FR-04 | Model selection (≤5, configurable) | §3, ADR-003, ADR-012 | 2.2 (catalogue + list API), 3.3 (selection limit, done) |
 | FR-05 | Per-model settings | §2, §3 | 3.3 (capability validation, explicit defaults, done) |
 | FR-06 | Concurrent execution | §7, ADR-004 | 3.4 |
-| FR-07 | Progressive results / streaming | §2, §7, ADR-002, ADR-009, ADR-014 | 3.1 (adapter stream contract), 3.4, 3.6, 3.7 |
-| FR-08 | Partial failure | §2, §7 | 3.1 (normalised errors, mock mid-stream failure), 3.4 |
+| FR-07 | Progressive results / streaming | §2, §7, ADR-002, ADR-009, ADR-014 | 3.1 (adapter stream contract), 3.4 (worker streams + coalesced deltas, done), 3.6, 3.7 |
+| FR-08 | Partial failure | §2, §7 | 3.1 (normalised errors, mock mid-stream failure), 3.4 (per-run isolation, timeout, recovery, done) |
 | FR-09 | Cancellation | §7 | M7 (basic cancel: to schedule) |
 | FR-10 | Comparison | §6 | M6 |
 | FR-11 | Persistence | §4, §5, ADR-010, ADR-013, ADR-014, ADR-015 | 2.3 (schema, event sequencing), 2.4 (owner-scoped repository), 3.3 |

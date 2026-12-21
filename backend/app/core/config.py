@@ -78,6 +78,20 @@ class Settings(BaseSettings):
     worker_max_backoff_seconds: float = Field(default=30.0, gt=0)
     worker_shutdown_grace_seconds: float = Field(default=25.0, gt=0)
 
+    # Run execution (TDD §7, ADR-009, ADR-014).
+    # How many runs one worker process executes at once.
+    worker_concurrency: int = Field(default=4, ge=1, le=64)
+    # A claim expires this long after the last heartbeat (sent every lease/3).
+    # Shorter recovers crashed work sooner; longer tolerates a slow database.
+    run_lease_seconds: float = Field(default=30.0, ge=3)
+    # Hard limit on one run, provider wait included. Not retried after submission.
+    run_timeout_seconds: float = Field(default=120.0, gt=0)
+    # Streamed text is saved in batches: whichever comes first (ADR-009).
+    delta_flush_interval_seconds: float = Field(default=0.1, gt=0, le=5)
+    delta_flush_max_chars: int = Field(default=2048, ge=1)
+    # A run requeued this many times without ever reaching the provider fails.
+    run_max_attempts: int = Field(default=3, ge=1, le=10)
+
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:

@@ -7,6 +7,7 @@ can't hide behind a green-but-skipped run.
 
 import asyncio
 import os
+import uuid
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -14,7 +15,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -111,3 +112,21 @@ async def db_engine(schema_at_head: str) -> AsyncIterator[AsyncEngine]:
 @pytest.fixture
 def sessions(db_engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
     return async_sessionmaker(db_engine, expire_on_commit=False)
+
+
+@pytest.fixture
+async def models(sessions: async_sessionmaker[AsyncSession]) -> dict[str, uuid.UUID]:
+    """Seed the committed catalogue; return provider_model_id -> id."""
+    from app.infrastructure.catalogue.file import load_catalogue
+    from app.infrastructure.catalogue.seed import sync_catalogue
+    from app.infrastructure.persistence.tables import ModelRow
+    from tests.conftest import make_settings
+    from tests.test_catalogue_file import REPO_CATALOGUE
+
+    async with sessions() as session, session.begin():
+        await sync_catalogue(
+            session, load_catalogue(REPO_CATALOGUE), make_settings(mock_provider_enabled=True)
+        )
+    async with sessions() as session:
+        rows = await session.execute(select(ModelRow.provider_model_id, ModelRow.id))
+        return {name: model_id for name, model_id in rows.all()}

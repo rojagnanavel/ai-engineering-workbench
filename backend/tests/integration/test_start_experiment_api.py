@@ -12,37 +12,21 @@ from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
-from app.infrastructure.catalogue.file import load_catalogue
-from app.infrastructure.catalogue.seed import sync_catalogue
 from app.infrastructure.persistence.tables import (
     ExecutionEventRow,
     ExecutionRow,
     ExperimentModelConfigRow,
     ExperimentRow,
-    ModelRow,
     ModelRunRow,
 )
 from app.main import create_app
 from tests.conftest import make_settings
-from tests.test_catalogue_file import REPO_CATALOGUE
 
 pytestmark = pytest.mark.integration
 
 Sessions = async_sessionmaker[AsyncSession]
 ALICE, BOB = "alice-token", "bob-token"
 URL = "/api/v1/experiments"
-
-
-@pytest.fixture
-async def models(sessions: Sessions) -> dict[str, uuid.UUID]:
-    """Seed the committed catalogue; return provider_model_id -> id."""
-    async with sessions() as session, session.begin():
-        await sync_catalogue(
-            session, load_catalogue(REPO_CATALOGUE), make_settings(mock_provider_enabled=True)
-        )
-    async with sessions() as session:
-        rows = await session.execute(select(ModelRow.provider_model_id, ModelRow.id))
-        return {name: model_id for name, model_id in rows.all()}
 
 
 async def client_for(app: FastAPI, token: str) -> httpx.AsyncClient:

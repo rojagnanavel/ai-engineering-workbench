@@ -50,6 +50,9 @@ class MockScript:
     # Raise this error after emitting this many chunks (partial output, then failure).
     fail_after_chunks: int | None = None
     failure: ProviderErrorCode = ProviderErrorCode.PROVIDER_UNAVAILABLE
+    # Go silent after this many chunks (a provider that hangs mid-stream).
+    stall_after_chunks: int | None = None
+    stall_seconds: float = 3600.0
 
 
 DEFAULT_SCRIPTS: dict[str, MockScript] = {
@@ -59,6 +62,8 @@ DEFAULT_SCRIPTS: dict[str, MockScript] = {
     ),
     "mock-failing": MockScript(output_words=40, chunk_delay_seconds=0.1, fail_after_chunks=4),
     "mock-legacy": MockScript(output_words=25, streaming=False, first_chunk_delay_seconds=1.0),
+    # Starts streaming, then goes silent for an hour: exercises the run time limit.
+    "mock-timeout": MockScript(output_words=40, chunk_delay_seconds=0.1, stall_after_chunks=3),
 }
 
 
@@ -113,6 +118,8 @@ class MockAdapter:
                         provider_request_id=f"mock-{request.request_id}",
                         diagnostics={"scripted": True, "after_chunks": index},
                     )
+                if script.stall_after_chunks is not None and index == script.stall_after_chunks:
+                    await self.sleep(script.stall_seconds)
                 if index:
                     await self.sleep(script.chunk_delay_seconds)
                 yield TextDelta(chunk)
