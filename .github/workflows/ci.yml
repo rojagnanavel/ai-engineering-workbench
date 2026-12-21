@@ -99,6 +99,51 @@ jobs:
       - name: Production build
         run: pnpm build
 
+  e2e:
+    name: End-to-end (real stack, Playwright)
+    # Milestone 3 acceptance: a real browser against Postgres, migrations, API,
+    # worker and the production frontend bundle, all mock providers.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Configure the stack
+        # .env.example is a working local configuration (dev auth, mock provider only).
+        run: cp .env.example .env
+      - name: Start postgres, migrate, api and worker
+        # --wait: returns once api is healthy and worker is running; migrate must
+        # have completed successfully before either starts (depends_on).
+        run: docker compose up -d --build --wait api worker
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Install locked dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+      - name: Install Chromium for Playwright
+        working-directory: frontend
+        run: pnpm exec playwright install --with-deps chromium
+      - name: End-to-end tests
+        working-directory: frontend
+        run: pnpm e2e
+      - name: Stack logs
+        if: failure()
+        run: docker compose logs --no-color --tail 300
+      - name: Keep the Playwright report and traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          retention-days: 7
+
   docker:
     name: Backend image builds
     runs-on: ubuntu-latest

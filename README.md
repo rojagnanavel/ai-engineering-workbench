@@ -6,7 +6,7 @@ A developer workspace for systematic, observable and reproducible experiments
 across AI model providers. Configure → run → inspect → compare → save → rerun.
 
 > **Status:** Phase 1, Milestone 1 (repository and local foundation).
-> Milestone 3 in progress. Steps 3.1–3.4: provider contract, mock provider, `POST /api/v1/experiments` (atomic, idempotent start), worker execution (claim, lease, stream, recover), read endpoints for executions and experiments, live event stream (SSE, resumable), and a minimal UI: write a prompt, pick mock models, watch results stream side by side, refresh without losing anything.
+> Milestone 3 complete (pending review). Steps 3.1–3.8: provider contract, mock provider, `POST /api/v1/experiments` (atomic, idempotent start), worker execution (claim, lease, stream, recover), read endpoints for executions and experiments, live event stream (SSE, resumable), and a minimal UI: write a prompt, pick mock models, watch results stream side by side, refresh without losing anything. End-to-end tests cover the whole flow.
 
 ## Source documents
 
@@ -108,6 +108,26 @@ pnpm build               # production bundle in dist/
 - For a separately deployed frontend, build with `VITE_API_BASE_URL=https://api.example.com`.
 - Tests mock the network with MSW and fail on any request without a handler,
   so they never depend on a running backend.
+
+### End-to-end tests (`frontend/e2e/`, Playwright)
+
+A real browser against the real stack: Postgres, migrations, API, worker, and the
+production frontend bundle, using mock providers only.
+
+```bash
+docker compose up -d --build                  # the backend stack
+cd frontend
+pnpm exec playwright install chromium         # once
+pnpm e2e                                      # headless; add --headed or --ui to watch
+```
+
+- Playwright builds the frontend and serves it with `vite preview` on :4173, which proxies
+  `/api` like the dev server. The specs run one at a time, with no automatic retries,
+  and keep a trace and a screenshot of any failure in `frontend/test-results/`.
+- It covers the Milestone 3 acceptance flow: several models streaming side by side, one
+  failing while the others complete, a refresh mid-run that loses and repeats nothing, saved
+  results reopening from a link, and validation errors. The browser's output is checked
+  against what the API stored.
 - The app **refuses to start** without `APP_ENV`, or with `AUTH_MODE=dev` in production.
 - **Auth (development):** protected routes need `Authorization: Bearer $DEV_AUTH_TOKEN`
   (default `dev-local-token`), which maps to the fixed subject `DEV_AUTH_SUBJECT`.
@@ -124,6 +144,7 @@ pnpm build               # production bundle in dist/
 |---|---|
 | Backend | ruff, ruff format, mypy (strict), import-linter contracts, pytest against PostgreSQL 18 (`REQUIRE_DB=1`) |
 | Frontend | oxlint, typecheck, Prettier, Vitest, production build |
+| End-to-end | `docker compose up --wait` (from `.env.example`), then Playwright on Chromium; stack logs and the report are kept if it fails |
 | Docker | backend image builds |
 | Security | pip-audit, pnpm audit, gitleaks over the full git history |
 

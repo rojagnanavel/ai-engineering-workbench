@@ -18,4 +18,4 @@ PRD (review finding C1). Update the "Implemented in" column as steps land.
 | FR-11 | Persistence | §4, §5, ADR-010, ADR-013, ADR-014, ADR-015 | 2.3 (schema, event sequencing), 2.4 (owner-scoped repository), 3.3, 3.5 (read endpoints, single-snapshot detail) |
 | FR-12 | Rerun | §4, ADR-011 | M6 |
 | FR-13 | History search/filter/sort | §6, ADR-013 | M6 |
-| FR-14 | Testability | §2, §10 | every step; E2E 3.8 |
+| FR-14 | Testability | §2, §10 | every step; E2E 3.8 (Playwright on the real stack, in CI, done) |

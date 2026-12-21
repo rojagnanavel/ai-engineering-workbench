@@ -23,6 +23,8 @@ export default defineConfig(({ mode }) => {
       },
     },
     test: {
+      // Vitest runs unit/component tests only; e2e/ is Playwright's.
+      include: ['src/**/*.test.{ts,tsx}'],
       environment: 'jsdom',
       globals: true,
       setupFiles: ['./src/test/setup.ts'],
