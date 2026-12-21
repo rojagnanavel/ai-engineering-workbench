@@ -7,25 +7,32 @@ settings, and nothing reads the environment at import time.
 Run locally:  uv run uvicorn --factory app.main:create_app --reload
 """
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import execution_events, executions, experiments, health, models
+from app.api import execution_events, executions, experiments, health, models, providers
 from app.core.auth.factory import build_auth_verifier
 from app.core.config import Settings, get_settings
 from app.core.errors import ErrorEnvelope, register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.core.rate_limit import SlidingWindowLimiter
+from app.infrastructure.crypto import build_credential_cipher
+from app.infrastructure.crypto.factory import CredentialKeysNotConfiguredError
 from app.infrastructure.events.notifier import ExecutionNotifier
 from app.infrastructure.persistence.database import (
     create_engine,
     create_session_factory,
     listen_dsn,
 )
-from app.infrastructure.provider_adapters.registry import build_adapter_registry
+from app.infrastructure.provider_adapters.registry import (
+    build_adapter_registry,
+    build_credential_validators,
+)
 
 
 @asynccontextmanager
@@ -74,6 +81,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Which providers this deployment can run; the API validates against it so a
     # run is never queued for a provider no worker could serve.
     app.state.adapters = build_adapter_registry(settings)
+    # Provider keys (FR-02/03). Without master keys the API still starts (every
+    # other feature works); saving a key returns 503 until they're configured.
+    app.state.credential_validators = build_credential_validators(settings)
+    try:
+        app.state.credential_cipher = build_credential_cipher(settings)
+    except CredentialKeysNotConfiguredError:
+        logging.getLogger(__name__).warning("credential_storage_not_configured")
+        app.state.credential_cipher = None
+    app.state.provider_key_limiter = SlidingWindowLimiter(
+        settings.provider_key_saves_per_minute, window_seconds=60
+    )
 
     register_exception_handlers(app)
 
@@ -94,4 +112,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(experiments.router)
     app.include_router(executions.router)
     app.include_router(execution_events.router)
+    app.include_router(providers.router)
     return app

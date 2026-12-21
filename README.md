@@ -6,7 +6,7 @@ A developer workspace for systematic, observable and reproducible experiments
 across AI model providers. Configure → run → inspect → compare → save → rerun.
 
 > **Status:** Phase 1, Milestone 1 (repository and local foundation).
-> Milestone 3 complete. Milestone 4 (sign-in and provider keys) in progress. Steps 4.1–4.2: envelope encryption for provider keys (AES-256-GCM, versioned master keys, rotation), encrypted storage and an append-only credential audit trail. M3 delivered the first mocked experiment end to end: start, worker execution, live SSE results side by side, refresh-safe UI, Playwright tests.
+> Milestone 3 complete. Milestone 4 (sign-in and provider keys) in progress. Steps 4.1–4.3: envelope encryption for provider keys, encrypted storage with an append-only audit trail, and the `/providers` API (key checked before it is saved, log redaction, per-user limit). M3 delivered the first mocked experiment end to end: start, worker execution, live SSE results side by side, refresh-safe UI, Playwright tests.
 
 ## Source documents
 
@@ -134,6 +134,12 @@ pnpm e2e                                      # headless; add --headed or --ui t
   (default `dev-local-token`), which maps to the fixed subject `DEV_AUTH_SUBJECT`.
   Production refuses `AUTH_MODE=dev`, and `AUTH_MODE=supabase` refuses to start
   until Milestone 4, so there is no state in which requests go unverified.
+- **Provider keys:** `GET /api/v1/providers`, and `GET`/`PUT`/`DELETE
+  /api/v1/providers/{provider}/connection` with body `{"api_key": "..."}`. A key is checked
+  with the provider before it is stored (an invalid replacement keeps the old key), encrypted
+  at rest, never returned, and audited. Saving needs `CREDENTIAL_MASTER_KEYS` in `.env`
+  (`cd backend && uv run python -m app.generate_credential_key`). Real providers appear only
+  with `LIVE_PROVIDERS_ENABLED=true`; the mock rejects exactly the key `mock-invalid`.
 - Every response carries `X-Request-ID`. Errors use one envelope:
   `{"error": {"code", "message", "details", "request_id"}}`.
 

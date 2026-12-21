@@ -113,6 +113,11 @@ class Settings(BaseSettings):
     # Defaults to the highest configured version.
     credential_active_key_version: int | None = Field(default=None, ge=1)
 
+    # Provider keys (FR-02, TDD §9). A key check is one read-only provider call.
+    provider_key_check_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
+    # Abuse limit on PUT .../connection, per user (each attempt calls a provider).
+    provider_key_saves_per_minute: int = Field(default=10, ge=1, le=600)
+
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:

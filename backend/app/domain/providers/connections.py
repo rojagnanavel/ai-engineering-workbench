@@ -10,6 +10,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
+from pydantic import SecretStr
+
+from app.domain.generation import CredentialValidation
 from app.domain.providers import ConnectionStatus, CredentialAuditAction, Provider
 from app.domain.providers.credentials import EncryptedCredential
 
@@ -30,7 +33,7 @@ class ValidatedCredential:
     """A key that has passed validation, encrypted and ready to store."""
 
     encrypted: EncryptedCredential
-    key_hint: str
+    key_hint: str | None  # None for keys too short to hint at safely
     validated_at: datetime
 
 
@@ -93,3 +96,22 @@ class CredentialAuditLog(Protocol):
     ) -> None: ...
 
     async def history(self, limit: int = 50) -> list[CredentialAuditEvent]: ...
+
+
+class CredentialValidator(Protocol):
+    """Checks a key with its provider (FR-02). Every ProviderAdapter is one.
+
+    Must make no billable call: listing models, not generating text (ADR-017).
+    """
+
+    async def validate_credential(self, credential: SecretStr) -> CredentialValidation: ...
+
+
+def key_hint(credential: SecretStr) -> str | None:
+    """A masked hint such as "…a1b2", so users can tell keys apart (FR-03).
+
+    Only for keys long enough that four characters reveal little; shorter
+    values (test keys) get no hint rather than most of the key.
+    """
+    value = credential.get_secret_value()
+    return "…" + value[-4:] if len(value) >= 16 else None

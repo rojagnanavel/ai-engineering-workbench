@@ -10,6 +10,7 @@ Rules:
   submitted value, which could be a prompt or an API key.
 """
 
+import math
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -87,6 +88,22 @@ class UnprocessableError(AppError):
     status_code = 422
     code = "validation_failed"
     message = "The request could not be processed."
+
+
+class TooManyRequestsError(AppError):
+    status_code = 429
+    code = "rate_limited"
+    message = "Too many attempts. Try again shortly."
+
+    def __init__(self, retry_after_seconds: float) -> None:
+        super().__init__()
+        self.headers = {"Retry-After": str(max(1, math.ceil(retry_after_seconds)))}
+
+
+class ServiceUnavailableError(AppError):
+    status_code = 503
+    code = "service_unavailable"
+    message = "This feature is temporarily unavailable."
 
 
 def error_response(

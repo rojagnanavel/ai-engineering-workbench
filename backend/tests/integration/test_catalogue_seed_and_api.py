@@ -5,7 +5,7 @@ import asyncio
 import pytest
 import yaml
 from fastapi.testclient import TestClient
-from httpx import Response
+from httpx2 import Response  # Starlette's TestClient uses httpx2
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
