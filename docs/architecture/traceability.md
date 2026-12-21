@@ -6,8 +6,8 @@ PRD (review finding C1). Update the "Implemented in" column as steps land.
 | PRD | Requirement | Design (TDD § / ADR) | Implemented in |
 |---|---|---|---|
 | FR-01 | Account access | §9, ADR-005, ADR-012, ADR-015 | 1.6 (boundary), 2.1 (user mapping), M4 |
-| FR-02 | Provider credentials | §9, ADR-006 | 2.1 (one-per-provider constraint), M4 |
-| FR-03 | Credential protection | §9, ADR-006 | M4 |
+| FR-02 | Provider credentials | §9, ADR-006, ADR-017 | 2.1 (one-per-provider constraint), M4 |
+| FR-03 | Credential protection | §9, ADR-006, ADR-016 | 4.1 (envelope encryption, context binding, rotation), M4 |
 | FR-04 | Model selection (≤5, configurable) | §3, ADR-003, ADR-012 | 2.2 (catalogue + list API), 3.3 (selection limit, done) |
 | FR-05 | Per-model settings | §2, §3 | 3.3 (capability validation, explicit defaults, done); settings controls in the UI: M6 |
 | FR-06 | Concurrent execution | §7, ADR-004 | 3.4 (done), 3.7 (shown side by side) |

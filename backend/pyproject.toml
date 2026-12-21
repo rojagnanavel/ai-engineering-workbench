@@ -7,6 +7,7 @@ license = "MIT"
 dependencies = [
     "alembic>=1.20.1",
     "asyncpg>=0.32.0",
+    "cryptography>=51.0.1",
     "fastapi>=0.168.3",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
@@ -88,7 +89,8 @@ type = "forbidden"
 source_modules = ["app.domain"]
 forbidden_modules = [
   "app.api", "app.infrastructure", "app.main", "app.worker", "app.seed_catalogue",
-  "fastapi", "starlette", "sqlalchemy", "alembic", "asyncpg",
+  "app.generate_credential_key",
+  "fastapi", "starlette", "sqlalchemy", "alembic", "asyncpg", "cryptography",
 ]
 
 [[tool.importlinter.contracts]]
@@ -97,7 +99,8 @@ type = "forbidden"
 source_modules = ["app.application"]
 forbidden_modules = [
   "app.api", "app.infrastructure", "app.main", "app.worker", "app.seed_catalogue",
-  "fastapi", "starlette", "sqlalchemy", "asyncpg",
+  "app.generate_credential_key",
+  "fastapi", "starlette", "sqlalchemy", "asyncpg", "cryptography",
 ]
 
 [[tool.importlinter.contracts]]
@@ -111,6 +114,16 @@ name = "infrastructure must not depend on API routes or entrypoints"
 type = "forbidden"
 source_modules = ["app.infrastructure"]
 forbidden_modules = ["app.api", "app.main", "app.worker", "app.seed_catalogue"]
+
+[[tool.importlinter.contracts]]
+name = "only the crypto module touches encryption primitives (ADR-006)"
+type = "forbidden"
+source_modules = [
+  "app.api", "app.core", "app.main", "app.worker",
+  "app.infrastructure.persistence", "app.infrastructure.provider_adapters",
+  "app.infrastructure.workers", "app.infrastructure.events", "app.infrastructure.catalogue",
+]
+forbidden_modules = ["cryptography"]
 
 [[tool.importlinter.contracts]]
 name = "API routes must not depend on the worker process"

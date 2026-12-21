@@ -2,6 +2,7 @@
 
 ADR-001 to ADR-008 mirror TDD §11 (Notion). ADR-009 to ADR-014 come from the Phase 0
 review on 2026-12-20, which resolved contradictions between approved TDD sections.
+ADR-016 and ADR-017 come from Milestone 4 planning on 2026-12-21.
 
 | ADR | Title | Status |
 |---|---|---|
@@ -20,6 +21,8 @@ review on 2026-12-20, which resolved contradictions between approved TDD section
 | [013](ADR-013-persisted-execution-status.md) | Denormalised execution status | Accepted |
 | [014](ADR-014-event-sequencing-and-submission-marker.md) | Event sequencing and submission marker | Accepted |
 | [015](ADR-015-persistence-conventions.md) | Persistence conventions (UUIDv7, text+CHECK, users vs principals) | Accepted |
+| [016](ADR-016-browser-session-storage.md) | Browser session storage for sign-in | Accepted |
+| [017](ADR-017-provider-key-validation-in-m4.md) | Check real provider keys in Milestone 4 | Accepted |
 
 ## Template
 

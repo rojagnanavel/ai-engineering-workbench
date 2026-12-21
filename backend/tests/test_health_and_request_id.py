@@ -1,6 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.config import AppEnv
 from app.main import create_app
 from tests.conftest import make_settings
 
@@ -31,9 +32,15 @@ def test_unsafe_incoming_request_id_is_replaced(client: TestClient) -> None:
 
 
 def test_docs_are_disabled_in_production(monkeypatch: pytest.MonkeyPatch) -> None:
-    # Production requires real auth, which arrives in M4; stub the verifier factory here.
+    # Production settings can't validate yet: they need real auth (step 4.5) and a
+    # managed KMS (deferred, ADR-006/008). model_copy skips validation, so this
+    # tests only that the app hides its docs when it believes it is in production.
     monkeypatch.setattr("app.main.build_auth_verifier", lambda _settings: object())
-    prod = create_app(make_settings(app_env="production", auth_mode="supabase"))
+    prod_settings = make_settings(auth_mode="supabase").model_copy(
+        update={"app_env": AppEnv.PRODUCTION}
+    )
+    assert prod_settings.is_production
+    prod = create_app(prod_settings)
     with TestClient(prod) as client:
         assert client.get("/docs").status_code == 404
         assert client.get("/openapi.json").status_code == 404

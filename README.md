@@ -6,7 +6,7 @@ A developer workspace for systematic, observable and reproducible experiments
 across AI model providers. Configure → run → inspect → compare → save → rerun.
 
 > **Status:** Phase 1, Milestone 1 (repository and local foundation).
-> Milestone 3 complete (pending review). Steps 3.1–3.8: provider contract, mock provider, `POST /api/v1/experiments` (atomic, idempotent start), worker execution (claim, lease, stream, recover), read endpoints for executions and experiments, live event stream (SSE, resumable), and a minimal UI: write a prompt, pick mock models, watch results stream side by side, refresh without losing anything. End-to-end tests cover the whole flow.
+> Milestone 3 complete. Milestone 4 (sign-in and provider keys) in progress. Step 4.1: envelope encryption for provider keys (AES-256-GCM, versioned master keys, rotation). M3 delivered the first mocked experiment end to end: start, worker execution, live SSE results side by side, refresh-safe UI, Playwright tests.
 
 ## Source documents
 
@@ -80,6 +80,7 @@ uv run ruff check . && uv run ruff format --check .                # lint + form
 uv run mypy                                                        # strict type check
 uv run lint-imports                                                # architecture contracts
 uv run python -m app.seed_catalogue                                # load catalogue/models.yaml (idempotent)
+uv run python -m app.generate_credential_key                       # dev master key for CREDENTIAL_MASTER_KEYS (.env)
 ```
 
 - Probes: `GET /health/live` (process up, never touches the DB) and

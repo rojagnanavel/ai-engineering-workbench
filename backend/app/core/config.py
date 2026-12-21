@@ -5,6 +5,8 @@ All configuration comes from environment variables (optionally a git-ignored
 misconfigured deployment fails immediately instead of misbehaving later.
 """
 
+import base64
+import binascii
 import os
 from enum import StrEnum
 from functools import lru_cache
@@ -101,6 +103,16 @@ class Settings(BaseSettings):
     # Bounds how long one request (and its auth check) can live.
     sse_max_duration_seconds: float = Field(default=1800.0, gt=0)
 
+    # Provider-key encryption (ADR-006, TDD §9). "local": master keys from
+    # CREDENTIAL_MASTER_KEYS, development/test only. Production needs a managed
+    # KMS, which is deferred with hosting (ADR-008), so production refuses local.
+    credential_key_provider: Literal["local"] = "local"
+    # "1:<base64 32 bytes>,2:<base64 32 bytes>". Several versions allow rotation:
+    # new keys are wrapped with the active one; older ones still decrypt.
+    credential_master_keys: SecretStr | None = None
+    # Defaults to the highest configured version.
+    credential_active_key_version: int | None = Field(default=None, ge=1)
+
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
@@ -117,6 +129,29 @@ class Settings(BaseSettings):
             raise ValueError("DATABASE_URL must use the postgresql+asyncpg:// scheme")
         return value
 
+    @field_validator("credential_master_keys")
+    @classmethod
+    def _check_master_keys(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and value.get_secret_value().strip():
+            _parse_master_keys(value.get_secret_value())  # raises on bad format
+            return value
+        return None
+
+    @model_validator(mode="after")
+    def _check_active_key_version(self) -> Self:
+        if self.credential_active_key_version is not None:
+            if self.credential_active_key_version not in self.credential_master_keys_by_version():
+                raise ValueError(
+                    "CREDENTIAL_ACTIVE_KEY_VERSION must name a version in CREDENTIAL_MASTER_KEYS"
+                )
+        return self
+
+    def credential_master_keys_by_version(self) -> dict[int, bytes]:
+        """Decoded master keys. Call only where the key provider is built."""
+        if self.credential_master_keys is None:
+            return {}
+        return _parse_master_keys(self.credential_master_keys.get_secret_value())
+
     @model_validator(mode="after")
     def _production_guard(self) -> Self:
         """Fail closed: dev-only features can never run in production (ADR-012)."""
@@ -127,11 +162,42 @@ class Settings(BaseSettings):
                 raise ValueError("MOCK_PROVIDER_ENABLED is not allowed when APP_ENV=production")
             if "*" in self.cors_allowed_origins:
                 raise ValueError("Wildcard CORS origin is not allowed in production")
+            if self.credential_key_provider == "local":
+                raise ValueError(
+                    "CREDENTIAL_KEY_PROVIDER=local is not allowed when APP_ENV=production "
+                    "(production master keys belong in a managed KMS, ADR-006)"
+                )
         return self
 
     @property
     def is_production(self) -> bool:
         return self.app_env is AppEnv.PRODUCTION
+
+
+def _parse_master_keys(raw: str) -> dict[int, bytes]:
+    """Parse "1:<base64>,2:<base64>". Errors never include key material."""
+    keys: dict[int, bytes] = {}
+    for position, entry in enumerate(part.strip() for part in raw.split(",") if part.strip()):
+        version_text, sep, encoded = entry.partition(":")
+        if not sep or not version_text.strip().isdigit() or int(version_text) < 1:
+            raise ValueError(
+                f"CREDENTIAL_MASTER_KEYS entry {position + 1} must look like <version>:<base64 key>"
+            )
+        version = int(version_text)
+        if version in keys:
+            raise ValueError(f"CREDENTIAL_MASTER_KEYS has version {version} more than once")
+        try:
+            key = base64.b64decode(encoded.strip(), validate=True)
+        except (binascii.Error, ValueError):
+            raise ValueError(
+                f"CREDENTIAL_MASTER_KEYS version {version} is not valid base64"
+            ) from None
+        if len(key) != 32:
+            raise ValueError(f"CREDENTIAL_MASTER_KEYS version {version} must decode to 32 bytes")
+        keys[version] = key
+    if not keys:
+        raise ValueError("CREDENTIAL_MASTER_KEYS is set but contains no keys")
+    return keys
 
 
 @lru_cache

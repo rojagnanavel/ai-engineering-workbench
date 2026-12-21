@@ -15,3 +15,8 @@ out of business modules.
 - Depends on managed-auth configuration.
 - The Supabase JS SDK's default `localStorage` session storage must be reviewed in M4.
 - Before M4, a dev-only verifier stands in (ADR-012).
+
+## Milestone 4 notes (2026-12-21)
+- Development uses a **hosted Supabase project** (free tier) that the developer creates.
+  Dev auth (ADR-012) stays the default for local work, tests and CI.
+- Browser session storage was reviewed: see ADR-016.

@@ -1,0 +1,32 @@
+# ADR-016 — Browser session storage for sign-in
+
+- **Status:** Accepted (2026-12-21, Milestone 4 planning). Implemented in steps 4.6 and 4.8.
+- **Related requirements:** FR-01, FR-03; TDD §9; ADR-005 ("review localStorage in M4")
+
+## Context
+TDD §9 says to "avoid persistent browser storage where practical" for bearer tokens, and
+also to "follow the managed provider's recommended secure session pattern". The Supabase
+JS SDK keeps its session (a short-lived access token plus a refresh token) in
+`localStorage` by default. Anything in `localStorage` can be read by script running on the
+page, so an XSS bug could steal a session.
+
+## Options
+1. **`localStorage` (SDK default)**: the session survives new tabs and restarts. Theft
+   through XSS is possible until the refresh token is revoked.
+2. **`sessionStorage`**: cleared when the tab closes, so less is exposed, but the user signs
+   in again in every new tab.
+3. **Memory only, or an httpOnly-cookie backend-for-frontend**: the strongest option, but it
+   needs either a sign-in on every reload or a server-side session layer, plus CSRF protection.
+   That is more than the individual-developer MVP needs.
+
+## Decision
+Option 1, with compensating controls:
+- a strict Content Security Policy (no inline or third-party scripts) plus secure headers (step 4.8)
+- short access-token lifetimes and refresh-token rotation (Supabase project settings, checked in 4.8)
+- the frontend never renders model output or prompts as HTML (TDD §9: untrusted data)
+- **provider API keys are never in browser storage under any option** (FR-03)
+
+## Consequences
+- Accepted risk: an XSS flaw could steal a sign-in session (not provider keys). The CSP is
+  the main defence, so weakening it needs a new ADR.
+- Moving later to option 3 changes only `getAccessToken()` and the sign-in module.

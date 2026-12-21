@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.core.config import AppEnv, AuthMode, Settings
+from app.core.config import AppEnv, Settings
 from tests.conftest import UNREACHABLE_DATABASE_URL, make_settings
 
 
@@ -22,10 +22,15 @@ def test_production_refuses_wildcard_cors() -> None:
         make_settings(app_env="production", auth_mode="supabase", cors_allowed_origins="*")
 
 
-def test_production_with_real_auth_is_allowed() -> None:
-    settings = make_settings(app_env="production", auth_mode="supabase")
-    assert settings.is_production
-    assert settings.auth_mode is AuthMode.SUPABASE
+def test_production_with_real_auth_passes_the_auth_guard() -> None:
+    # Production is not deployable until a managed KMS exists (ADR-006, deferred
+    # with hosting, ADR-008): the only remaining refusal is the key provider.
+    with pytest.raises(ValidationError) as caught:
+        make_settings(app_env="production", auth_mode="supabase")
+    errors = caught.value.errors()
+    assert len(errors) == 1
+    assert "CREDENTIAL_KEY_PROVIDER=local" in errors[0]["msg"]
+    assert "AUTH_MODE" not in errors[0]["msg"]
 
 
 def test_defaults_are_safe_for_local_development() -> None:
