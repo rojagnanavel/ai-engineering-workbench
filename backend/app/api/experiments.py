@@ -1,0 +1,198 @@
+"""POST /api/v1/experiments: save an experiment and, with run=true, start it (ADR-010)."""
+
+import hashlib
+import json
+import uuid
+from collections.abc import Sequence
+from typing import Annotated
+
+from fastapi import APIRouter, Header, Request, Response, status
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
+
+from app.api.deps import CurrentUser, DbSession
+from app.application.start_experiment import (
+    IdempotencyConflictError,
+    IdempotencyKeyRequiredError,
+    Limits,
+    RequestedModel,
+    SelectionInvalidError,
+    StartExperiment,
+    start_experiment,
+)
+from app.core.config import Settings
+from app.core.errors import BadRequestError, ConflictError, UnprocessableError
+from app.domain.catalogue import CatalogueModel
+from app.domain.experiments import ExecutionStatus, ModelRunStatus
+from app.domain.generation import GenerationSettings
+from app.infrastructure.persistence.repositories.executions import SqlExecutionStore
+from app.infrastructure.persistence.repositories.experiments import SqlExperimentRepository
+from app.infrastructure.persistence.repositories.models import SqlModelCatalogue
+from app.infrastructure.provider_adapters.registry import AdapterRegistry
+
+router = APIRouter(prefix="/api/v1/experiments", tags=["experiments"])
+
+
+class IdempotencyKeyReusedError(ConflictError):
+    code = "idempotency_key_reused"
+    message = "This Idempotency-Key was already used for a different request."
+
+
+IdempotencyKey = Annotated[
+    str | None,
+    Header(
+        alias="Idempotency-Key",
+        min_length=1,
+        max_length=255,
+        pattern=r"^[\x21-\x7E]+$",  # visible ASCII, no spaces
+        description="Required when run=true. Reuse it when retrying the same request.",
+    ),
+]
+
+
+class _In(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # unknown fields are errors, not ignored
+
+
+class SettingsIn(_In):
+    temperature: float | None = None
+    top_p: float | None = None
+    max_output_tokens: StrictInt | None = None
+
+
+class ModelIn(_In):
+    model_id: uuid.UUID
+    settings: SettingsIn = Field(default_factory=SettingsIn)
+
+
+class CreateExperimentIn(_In):
+    name: str | None = Field(default=None, max_length=200)
+    prompt: str
+    system_prompt: str | None = None
+    # A generous structural bound; the configured limit is enforced by the use case
+    # so its error has the same shape as every other selection problem.
+    models: list[ModelIn] = Field(min_length=1, max_length=50)
+    run: bool = True
+
+
+class RunOut(BaseModel):
+    id: uuid.UUID
+    model_id: uuid.UUID
+    position: int
+    status: ModelRunStatus
+
+
+class ExecutionOut(BaseModel):
+    id: uuid.UUID
+    status: ExecutionStatus
+    runs: list[RunOut]
+
+
+class ExperimentRef(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
+class IssueOut(BaseModel):
+    model_id: str | None
+    code: str
+    field: str | None
+    message: str
+
+
+class CreateExperimentOut(BaseModel):
+    experiment: ExperimentRef
+    execution: ExecutionOut | None
+    warnings: list[IssueOut]
+
+
+def fingerprint(body: CreateExperimentIn) -> str:
+    """SHA-256 of the request's *meaning*: key order and whitespace don't matter."""
+    canonical = json.dumps(body.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+@router.post(
+    "",
+    status_code=status.HTTP_201_CREATED,
+    response_model=CreateExperimentOut,
+    responses={400: {}, 409: {}, 422: {}},
+)
+async def create_experiment(
+    body: CreateExperimentIn,
+    request: Request,
+    response: Response,
+    user: CurrentUser,
+    session: DbSession,
+    idempotency_key: IdempotencyKey = None,
+) -> CreateExperimentOut:
+    settings: Settings = request.app.state.settings
+    adapters: AdapterRegistry = request.app.state.adapters
+    command = StartExperiment(
+        name=body.name,
+        prompt=body.prompt,
+        system_prompt=body.system_prompt,
+        models=[
+            RequestedModel(
+                m.model_id,
+                GenerationSettings(
+                    temperature=m.settings.temperature,
+                    top_p=m.settings.top_p,
+                    max_output_tokens=m.settings.max_output_tokens,
+                ),
+            )
+            for m in body.models
+        ],
+        run=body.run,
+        idempotency_key=idempotency_key,
+        request_fingerprint=fingerprint(body),
+    )
+    try:
+        result = await start_experiment(
+            command,
+            experiments=SqlExperimentRepository(session, user.id),
+            executions=SqlExecutionStore(session, user.id),
+            catalogue=_Catalogue(SqlModelCatalogue(session), settings.mock_provider_enabled),
+            transaction=session,
+            available_providers=adapters.providers,
+            limits=Limits(settings.max_models_per_execution, settings.max_prompt_chars),
+        )
+    except IdempotencyKeyRequiredError:
+        raise BadRequestError("An Idempotency-Key header is required when run is true.") from None
+    except IdempotencyConflictError:
+        raise IdempotencyKeyReusedError() from None
+    except SelectionInvalidError as invalid:
+        raise UnprocessableError(
+            "Some selected models or settings can't be used.",
+            details=[issue.to_dict() for issue in invalid.issues],
+        ) from None
+
+    if result.replayed:
+        # Same status and body as the first response, so a retrying client can't
+        # tell the difference; the header says it was replayed.
+        response.headers["Idempotent-Replayed"] = "true"
+    execution = result.execution
+    return CreateExperimentOut(
+        experiment=ExperimentRef(id=result.experiment_id, name=result.experiment_name),
+        execution=ExecutionOut(
+            id=execution.id,
+            status=execution.status,
+            runs=[
+                RunOut(id=r.id, model_id=r.model_id, position=r.position, status=r.status)
+                for r in execution.runs
+            ],
+        )
+        if execution
+        else None,
+        warnings=[IssueOut(**w.to_dict()) for w in result.warnings],
+    )
+
+
+class _Catalogue:
+    """Adapts SqlModelCatalogue to the use case's port, hiding mocks when disabled."""
+
+    def __init__(self, catalogue: SqlModelCatalogue, include_mock: bool) -> None:
+        self._catalogue = catalogue
+        self._include_mock = include_mock
+
+    async def get_many(self, model_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, CatalogueModel]:
+        return await self._catalogue.get_many(model_ids, include_mock=self._include_mock)

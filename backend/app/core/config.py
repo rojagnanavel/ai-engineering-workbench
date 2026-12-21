@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     # forgets this flag never shows fake models. Refused in production.
     mock_provider_enabled: bool = False
 
+    # Execution limits (FR-04, TDD §9 abuse protection). Configurable, never unbounded.
+    max_models_per_execution: int = Field(default=5, ge=1, le=10)
+    max_prompt_chars: int = Field(default=50_000, ge=1, le=500_000)
+
     cors_allowed_origins: Annotated[list[str], NoDecode] = Field(default_factory=list)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 

@@ -92,6 +92,15 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
+name = "application uses ports: no HTTP, no SQL, no concrete adapters"
+type = "forbidden"
+source_modules = ["app.application"]
+forbidden_modules = [
+  "app.api", "app.infrastructure", "app.main", "app.worker", "app.seed_catalogue",
+  "fastapi", "starlette", "sqlalchemy", "asyncpg",
+]
+
+[[tool.importlinter.contracts]]
 name = "core is foundational: it must not depend on API routes or infrastructure"
 type = "forbidden"
 source_modules = ["app.core"]

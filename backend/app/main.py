@@ -13,13 +13,14 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import health, models
+from app.api import experiments, health, models
 from app.core.auth.factory import build_auth_verifier
 from app.core.config import Settings, get_settings
 from app.core.errors import ErrorEnvelope, register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.infrastructure.persistence.database import create_engine, create_session_factory
+from app.infrastructure.provider_adapters.registry import build_adapter_registry
 
 
 @asynccontextmanager
@@ -58,6 +59,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     # Built here, before serving any traffic: a bad AUTH_MODE fails the deploy.
     app.state.auth_verifier = build_auth_verifier(settings)
+    # Which providers this deployment can run; the API validates against it so a
+    # run is never queued for a provider no worker could serve.
+    app.state.adapters = build_adapter_registry(settings)
 
     register_exception_handlers(app)
 
@@ -75,4 +79,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(models.router)
+    app.include_router(experiments.router)
     return app

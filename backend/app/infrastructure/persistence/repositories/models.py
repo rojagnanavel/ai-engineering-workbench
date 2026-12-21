@@ -1,3 +1,6 @@
+import uuid
+from collections.abc import Sequence
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,3 +39,14 @@ class SqlModelCatalogue:
         if not include_mock:
             query = query.where(ModelRow.provider != Provider.MOCK.value)
         return [_to_domain(row) for row in await self._session.scalars(query)]
+
+    async def get_many(
+        self, model_ids: Sequence[uuid.UUID], *, include_mock: bool = True
+    ) -> dict[uuid.UUID, CatalogueModel]:
+        """Models by ID, including retired ones (so callers can say *why* one can't run)."""
+        if not model_ids:
+            return {}
+        query = select(ModelRow).where(ModelRow.id.in_(list(model_ids)))
+        if not include_mock:
+            query = query.where(ModelRow.provider != Provider.MOCK.value)
+        return {row.id: _to_domain(row) for row in await self._session.scalars(query)}

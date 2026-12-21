@@ -69,6 +69,26 @@ class NotFoundError(AppError):
     message = "The requested resource was not found."
 
 
+class BadRequestError(AppError):
+    status_code = 400
+    code = "bad_request"
+    message = "The request is invalid."
+
+
+class ConflictError(AppError):
+    status_code = 409
+    code = "conflict"
+    message = "The request conflicts with the current state."
+
+
+class UnprocessableError(AppError):
+    """Well-formed, but breaks a business rule (e.g. a parameter the model doesn't support)."""
+
+    status_code = 422
+    code = "validation_failed"
+    message = "The request could not be processed."
+
+
 def error_response(
     status_code: int,
     code: str,

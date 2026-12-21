@@ -8,8 +8,8 @@ PRD (review finding C1). Update the "Implemented in" column as steps land.
 | FR-01 | Account access | §9, ADR-005, ADR-012, ADR-015 | 1.6 (boundary), 2.1 (user mapping), M4 |
 | FR-02 | Provider credentials | §9, ADR-006 | 2.1 (one-per-provider constraint), M4 |
 | FR-03 | Credential protection | §9, ADR-006 | M4 |
-| FR-04 | Model selection (≤5, configurable) | §3, ADR-003, ADR-012 | 2.2 (catalogue + list API), 3.3 (selection limit) |
-| FR-05 | Per-model settings | §2, §3 | 3.3 |
+| FR-04 | Model selection (≤5, configurable) | §3, ADR-003, ADR-012 | 2.2 (catalogue + list API), 3.3 (selection limit, done) |
+| FR-05 | Per-model settings | §2, §3 | 3.3 (capability validation, explicit defaults, done) |
 | FR-06 | Concurrent execution | §7, ADR-004 | 3.4 |
 | FR-07 | Progressive results / streaming | §2, §7, ADR-002, ADR-009, ADR-014 | 3.1 (adapter stream contract), 3.4, 3.6, 3.7 |
 | FR-08 | Partial failure | §2, §7 | 3.1 (normalised errors, mock mid-stream failure), 3.4 |
