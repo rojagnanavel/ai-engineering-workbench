@@ -50,3 +50,22 @@ later table, so they are recorded once rather than rediscovered per migration.
   temporarily made both the isolation test and the tripwire fail.
 - PostgreSQL row-level security (TDD §4, "consider as defence in depth") is not adopted yet.
   It's worth revisiting with Supabase in M4.
+
+## Addendum: read endpoints (step 3.5, 2026-12-21)
+- Reads that only serve the UI are queries (`SqlExecutionReader` in
+  `repositories/execution_reads.py`), not use cases. They return read models
+  shaped for the API and are owner-bound like repositories.
+- **Single-snapshot rule:** `GET /executions/{id}` reads the execution (including
+  `event_seq`) and all its runs in **one SQL statement**. Under READ COMMITTED, each statement
+  sees one snapshot, so the returned output always equals the deltas up to
+  `last_event_sequence`, and the SSE stream (step 3.6) can resume after it with no gap and no
+  duplicate. A test reads repeatedly mid-stream and checks this; splitting the read into two
+  statements made it fail in 3 of 3 runs.
+- Another user's ID gives the same 404 body as a nonexistent one. Tested, along with a SQL
+  tripwire that checks every `SELECT … FROM executions` filters on `executions.user_id`.
+- Run errors expose `code, category, message, retryable, retry_after_seconds,
+  provider_request_id`; `diagnostics` stay server-side.
+- A run shows the model name from its own snapshot, not the live catalogue.
+- Lists: `GET /experiments?limit=1..100` (default 20, newest first) with each experiment's latest
+  execution, fetched in one `DISTINCT ON` query. Cursor pagination is deferred to M6 (history,
+  FR-13).

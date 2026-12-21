@@ -6,7 +6,7 @@ A developer workspace for systematic, observable and reproducible experiments
 across AI model providers. Configure → run → inspect → compare → save → rerun.
 
 > **Status:** Phase 1, Milestone 1 (repository and local foundation).
-> Milestone 3 in progress. Steps 3.1–3.4: provider contract, mock provider, `POST /api/v1/experiments` (atomic, idempotent start), worker execution (claim, lease, stream, recover).
+> Milestone 3 in progress. Steps 3.1–3.4: provider contract, mock provider, `POST /api/v1/experiments` (atomic, idempotent start), worker execution (claim, lease, stream, recover), read endpoints for executions and experiments.
 
 ## Source documents
 
