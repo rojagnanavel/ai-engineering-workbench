@@ -105,9 +105,13 @@ async def test_empty_auth_subject_is_rejected(sessions: Sessions) -> None:
     )
 
 
+# Well-formed placeholder key material (shape only; these tests are about the
+# other constraints). Encrypted-key constraints: test_provider_connections.py.
 CONNECTION_SQL = (
-    "INSERT INTO provider_connections (user_id, provider, status, validated_at) "
-    "VALUES (:user_id, :provider, :status, now())"
+    "INSERT INTO provider_connections (user_id, provider, status, validated_at, "
+    "ciphertext, nonce, wrapped_data_key, key_version) "
+    "VALUES (:user_id, :provider, :status, now(), "
+    "decode(repeat('ab', 40), 'hex'), decode(repeat('00', 12), 'hex'), '\\x01', 1)"
 )
 
 

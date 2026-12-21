@@ -28,3 +28,12 @@ class ConnectionStatus(StrEnum):
 
     ACTIVE = "active"
     INVALID = "invalid"
+
+
+class CredentialAuditAction(StrEnum):
+    """What happened to a stored key (TDD §9: key changes are audited)."""
+
+    CONNECTED = "connected"  # first key for this provider, validated and stored
+    REPLACED = "replaced"  # a new key validated and replaced the old one
+    VALIDATION_FAILED = "validation_failed"  # rejected; any existing key was kept
+    DISCONNECTED = "disconnected"  # the user deleted the connection and its key

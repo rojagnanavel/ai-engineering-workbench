@@ -32,3 +32,20 @@ Only the credential service decrypts.
   errors never echo key material. Python can't reliably wipe memory, so decrypted keys are
   returned as `SecretStr` and kept for as short a time as possible.
 - Dev keys: `uv run python -m app.generate_credential_key [version]`.
+
+## Implementation notes (step 4.2, 2026-12-21)
+- Migration `0004`: `provider_connections` gains `ciphertext`, `nonce`, `wrapped_data_key`
+  (bytea) and `key_version`, all NOT NULL, with shape CHECKs (12-byte nonce, ciphertext longer
+  than its 16-byte tag, non-empty wrapped key, version ≥ 1). Every connection holds a key, and
+  disconnecting deletes the row, ciphertext included.
+- `credential_audit_events` (TDD §9) records connected, replaced, validation_failed and
+  disconnected events. It has no column that can hold a key: the hint is `varchar(16)`, and
+  `error_code` must match `^[a-z_]{1,64}$` and appear only on failures. A trigger rejects
+  UPDATE, so the trail is append-only. DELETE stays possible so that deleting an account
+  cascades; retention is a release gate (TDD §9).
+- `SqlProviderConnectionRepository` and `SqlCredentialAuditLog` are owner-scoped. Plain reads
+  never select the encrypted columns; only `get_encrypted` does. `save` is one
+  `INSERT ... ON CONFLICT DO UPDATE`, so a replacement is atomic. `lock(provider)` takes a
+  transaction-scoped advisory lock on (owner, provider), so concurrent saves agree on
+  "connected" versus "replaced". A SQL tripwire test checks owner scoping and which
+  statements touch key material.

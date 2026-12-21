@@ -6,7 +6,7 @@ A developer workspace for systematic, observable and reproducible experiments
 across AI model providers. Configure → run → inspect → compare → save → rerun.
 
 > **Status:** Phase 1, Milestone 1 (repository and local foundation).
-> Milestone 3 complete. Milestone 4 (sign-in and provider keys) in progress. Step 4.1: envelope encryption for provider keys (AES-256-GCM, versioned master keys, rotation). M3 delivered the first mocked experiment end to end: start, worker execution, live SSE results side by side, refresh-safe UI, Playwright tests.
+> Milestone 3 complete. Milestone 4 (sign-in and provider keys) in progress. Steps 4.1–4.2: envelope encryption for provider keys (AES-256-GCM, versioned master keys, rotation), encrypted storage and an append-only credential audit trail. M3 delivered the first mocked experiment end to end: start, worker execution, live SSE results side by side, refresh-safe UI, Playwright tests.
 
 ## Source documents
 
