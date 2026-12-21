@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.application.execute_run import (
     CompletedOutcome,
+    CredentialSource,
     ExecutorConfig,
     LeaseLostError,
     RunExecutor,
@@ -20,7 +21,7 @@ from app.infrastructure.persistence.repositories.runs import SqlRunQueue
 from app.infrastructure.persistence.tables import ExecutionEventRow, ExecutionRow, ModelRunRow
 from app.infrastructure.provider_adapters.mock import DEFAULT_SCRIPTS, MockAdapter, MockScript
 from app.infrastructure.provider_adapters.registry import AdapterRegistry
-from app.infrastructure.workers.credentials import DevCredentialSource
+from app.infrastructure.workers.credentials import StoredCredentialSource
 from app.infrastructure.workers.runs import RunWorkSource
 from tests.integration.test_start_experiment_api import (
     ALICE,
@@ -59,9 +60,11 @@ def worker(
     config: ExecutorConfig = CONFIG,
     concurrency: int = 4,
     max_attempts: int = 3,
+    credentials: CredentialSource | None = None,
 ) -> tuple[RunWorkSource, SqlRunQueue]:
     queue = SqlRunQueue(sessions, max_attempts=max_attempts)
-    executor = RunExecutor(queue, registry or adapters(), DevCredentialSource(), config)
+    credentials = credentials or StoredCredentialSource(sessions, cipher=None)
+    executor = RunExecutor(queue, registry or adapters(), credentials, config)
     source = RunWorkSource(
         queue, executor, config, concurrency=concurrency, reap_interval_seconds=0
     )

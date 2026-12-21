@@ -27,7 +27,12 @@ from app.core.errors import (
     UnprocessableError,
 )
 from app.core.rate_limit import SlidingWindowLimiter
-from app.domain.providers import ConnectionStatus, Provider
+from app.domain.providers import (
+    ConnectionStatus,
+    Provider,
+    display_name,
+    requires_connection,
+)
 from app.domain.providers.connections import CredentialValidator, ProviderConnection
 from app.domain.providers.credentials import CredentialCipher
 from app.infrastructure.persistence.repositories.provider_connections import (
@@ -36,13 +41,6 @@ from app.infrastructure.persistence.repositories.provider_connections import (
 )
 
 router = APIRouter(prefix="/api/v1/providers", tags=["providers"])
-
-DISPLAY_NAMES = {
-    Provider.OPENAI: "OpenAI",
-    Provider.ANTHROPIC: "Anthropic",
-    Provider.GOOGLE: "Google",
-    Provider.MOCK: "Mock (development)",
-}
 
 
 class ProviderNotFoundError(NotFoundError):
@@ -167,8 +165,8 @@ async def list_providers(
         providers=[
             ProviderOut(
                 provider=provider,
-                display_name=DISPLAY_NAMES[provider],
-                key_required=provider is not Provider.MOCK,
+                display_name=display_name(provider),
+                key_required=requires_connection(provider),
                 connection=(
                     ConnectionOut.of(connections[provider]) if provider in connections else None
                 ),

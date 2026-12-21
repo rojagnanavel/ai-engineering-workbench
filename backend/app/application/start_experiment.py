@@ -7,7 +7,7 @@ half-created execution is never claimed.
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -21,7 +21,7 @@ from app.domain.experiments import (
     ModelSelection,
 )
 from app.domain.generation import GenerationSettings
-from app.domain.providers import Provider
+from app.domain.providers import ConnectionStatus, Provider, display_name, requires_connection
 
 # --- ports ---------------------------------------------------------------------
 
@@ -150,7 +150,13 @@ async def start_experiment(
     transaction: Transaction,
     available_providers: frozenset[Provider],
     limits: Limits,
+    connections: Mapping[Provider, ConnectionStatus] | None = None,
 ) -> StartedExperiment:
+    """`connections`: the owner's provider connections and their status.
+
+    Checked only when running (TDD §6 "account connection presence"): a draft
+    can be saved before a key is connected.
+    """
     if command.run:
         if not command.idempotency_key:
             raise IdempotencyKeyRequiredError()
@@ -170,7 +176,9 @@ async def start_experiment(
                 replayed=True,
             )
 
-    planned, warnings = await _plan_runs(command, catalogue, available_providers, limits)
+    planned, warnings = await _plan_runs(
+        command, catalogue, available_providers, limits, connections or {}
+    )
 
     name = (
         command.name.strip()
@@ -212,6 +220,7 @@ async def _plan_runs(
     catalogue: CatalogueLookup,
     available_providers: frozenset[Provider],
     limits: Limits,
+    connections: Mapping[Provider, ConnectionStatus],
 ) -> tuple[list[PlannedRun], list[SelectionIssue]]:
     issues: list[SelectionIssue] = []
     warnings: list[SelectionIssue] = []
@@ -269,6 +278,9 @@ async def _plan_runs(
         if (problem := lifecycle_issue(model)) is not None:
             issues.append(problem)
             continue
+        if command.run and (problem := _connection_issue(model, connections)) is not None:
+            issues.append(problem)
+            continue
         if model.status is ModelLifecycleStatus.DEPRECATED:
             warnings.append(
                 SelectionIssue(
@@ -286,6 +298,29 @@ async def _plan_runs(
     if issues:
         raise SelectionInvalidError(issues)
     return planned, warnings
+
+
+def _connection_issue(
+    model: CatalogueModel, connections: Mapping[Provider, ConnectionStatus]
+) -> SelectionIssue | None:
+    if not requires_connection(model.provider):
+        return None
+    status = connections.get(model.provider)
+    provider = display_name(model.provider)
+    if status is None:
+        return SelectionIssue(
+            model.id,
+            "provider_not_connected",
+            f"Connect your {provider} API key before running {model.display_name}.",
+        )
+    if status is ConnectionStatus.INVALID:
+        return SelectionIssue(
+            model.id,
+            "provider_key_invalid",
+            f"{provider} rejected your saved API key. Replace it before running "
+            f"{model.display_name}.",
+        )
+    return None
 
 
 def _settings_dict(settings: GenerationSettings) -> dict[str, float | int]:

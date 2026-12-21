@@ -49,3 +49,19 @@ Only the credential service decrypts.
   transaction-scoped advisory lock on (owner, provider), so concurrent saves agree on
   "connected" versus "replaced". A SQL tripwire test checks owner scoping and which
   statements touch key material.
+
+## Implementation notes (step 4.4, 2026-12-21)
+- The worker's `StoredCredentialSource` replaces the M3 placeholder. It loads and decrypts the
+  stored key of the **run's owner** (`ClaimedRun.user_id`, from the database row, never from a
+  client), in a short session of its own, just before the provider call.
+- Missing key, a key marked invalid, no master keys configured, or a key that won't decrypt:
+  each raises `ProviderError` **before** `submitted_at` is set, so the run fails cleanly and is
+  never treated as possibly billed (ADR-014). A decryption failure is an operator problem
+  (a master key removed or changed). It is logged as `credential_decryption_failed`, without
+  key material, and the user is asked to re-enter the key.
+- Starting a run (not saving a draft) checks that each selected provider has an active
+  connection (TDD §6 "account connection presence"). The 422 issues are `provider_not_connected`
+  and `provider_key_invalid`. The mock provider never needs a key (`requires_connection`).
+- Without master keys, API and worker still start, and mock runs still work. Saving a key
+  returns 503, and real-provider runs fail with a clear error.
+- Later (M5): when a provider rejects a stored key mid-run, mark the connection `invalid`.

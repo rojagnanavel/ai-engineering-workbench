@@ -32,6 +32,9 @@ from app.infrastructure.persistence.repositories.execution_reads import (
 from app.infrastructure.persistence.repositories.executions import SqlExecutionStore
 from app.infrastructure.persistence.repositories.experiments import SqlExperimentRepository
 from app.infrastructure.persistence.repositories.models import SqlModelCatalogue
+from app.infrastructure.persistence.repositories.provider_connections import (
+    SqlProviderConnectionRepository,
+)
 from app.infrastructure.provider_adapters.registry import AdapterRegistry
 
 router = APIRouter(prefix="/api/v1/experiments", tags=["experiments"])
@@ -160,6 +163,10 @@ async def create_experiment(
             transaction=session,
             available_providers=adapters.providers,
             limits=Limits(settings.max_models_per_execution, settings.max_prompt_chars),
+            connections={
+                c.provider: c.status
+                for c in await SqlProviderConnectionRepository(session, user.id).list()
+            },
         )
     except IdempotencyKeyRequiredError:
         raise BadRequestError("An Idempotency-Key header is required when run is true.") from None

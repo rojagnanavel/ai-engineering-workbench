@@ -37,3 +37,23 @@ class CredentialAuditAction(StrEnum):
     REPLACED = "replaced"  # a new key validated and replaced the old one
     VALIDATION_FAILED = "validation_failed"  # rejected; any existing key was kept
     DISCONNECTED = "disconnected"  # the user deleted the connection and its key
+
+
+def requires_connection(provider: Provider) -> bool:
+    """Whether running this provider's models needs the user's own API key.
+
+    The mock provider runs without one (ADR-012); every real provider needs one.
+    """
+    return provider is not Provider.MOCK
+
+
+_DISPLAY_NAMES = {
+    Provider.OPENAI: "OpenAI",
+    Provider.ANTHROPIC: "Anthropic",
+    Provider.GOOGLE: "Google",
+    Provider.MOCK: "Mock (development)",
+}
+
+
+def display_name(provider: Provider) -> str:
+    return _DISPLAY_NAMES[provider]
