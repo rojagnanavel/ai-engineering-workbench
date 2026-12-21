@@ -6,7 +6,7 @@ A developer workspace for systematic, observable and reproducible experiments
 across AI model providers. Configure → run → inspect → compare → save → rerun.
 
 > **Status:** Phase 1, Milestone 1 (repository and local foundation).
-> Milestone 3 in progress. Steps 3.1–3.4: provider contract, mock provider, `POST /api/v1/experiments` (atomic, idempotent start), worker execution (claim, lease, stream, recover), read endpoints for executions and experiments, live event stream (SSE, resumable).
+> Milestone 3 in progress. Steps 3.1–3.4: provider contract, mock provider, `POST /api/v1/experiments` (atomic, idempotent start), worker execution (claim, lease, stream, recover), read endpoints for executions and experiments, live event stream (SSE, resumable), and a minimal UI: write a prompt, pick mock models, watch results stream side by side, refresh without losing anything.
 
 ## Source documents
 
@@ -93,6 +93,7 @@ uv run python -m app.seed_catalogue                                # load catalo
 
 ```bash
 cd frontend && pnpm install
+cp .env.example .env.development.local   # dev sign-in token (must match DEV_AUTH_TOKEN)
 pnpm dev                 # http://localhost:5173 (needs the API on :8000)
 pnpm test                # Vitest + Testing Library + MSW
 pnpm lint                # oxlint (warnings fail)

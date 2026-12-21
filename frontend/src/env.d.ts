@@ -5,6 +5,8 @@ interface ImportMetaEnv {
    * forwards /api and /health to FastAPI.
    */
   readonly VITE_API_BASE_URL?: string
+  /** Development only: the backend's DEV_AUTH_TOKEN (see src/shared/auth/token.ts). */
+  readonly VITE_DEV_AUTH_TOKEN?: string
 }
 
 interface ImportMeta {

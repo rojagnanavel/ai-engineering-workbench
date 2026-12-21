@@ -1,6 +1,7 @@
+import { getAccessToken } from '../auth/token'
 import { ApiError, isErrorEnvelope } from './errors'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
 
 // A gateway status *without* our error envelope means a proxy answered because
 // it couldn't reach the API. FastAPI itself never produces these without an envelope.
@@ -22,6 +23,49 @@ export interface RequestOptions {
    * Example: /health/ready answers 503 with a normal body when the database is down.
    */
   acceptStatuses?: readonly number[]
+  /** Extra request headers, e.g. Idempotency-Key. */
+  headers?: Record<string, string>
+}
+
+/** Accept + Authorization (when signed in), plus any extra headers. */
+export function apiHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  const token = getAccessToken()
+  return {
+    Accept: 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...extra,
+  }
+}
+
+/** The ApiError for a response that failed: envelope, gateway or plain HTTP error. */
+export function errorFromResponse(response: Response, body: unknown): ApiError {
+  const headerRequestId = response.headers.get('X-Request-ID')
+  if (isErrorEnvelope(body)) {
+    return new ApiError({
+      status: response.status,
+      code: body.error.code,
+      message: body.error.message,
+      details: body.error.details,
+      requestId: body.error.request_id ?? headerRequestId,
+    })
+  }
+  if (GATEWAY_STATUSES.has(response.status)) return apiUnreachable(response.status, headerRequestId)
+  return new ApiError({
+    status: response.status,
+    code: 'http_error',
+    message: `Request failed with status ${response.status}.`,
+    requestId: headerRequestId,
+  })
+}
+
+/** fetch(), with any network failure (not an abort) turned into "api_unreachable". */
+export async function apiFetch(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(`${API_BASE_URL}${path}`, init)
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error
+    throw apiUnreachable(0)
+  }
 }
 
 /**
@@ -37,37 +81,34 @@ export interface RequestOptions {
  * backend is our own, with typed DTOs. Add schema validation here if that changes.
  */
 export async function getJson<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  let response: Response
-  try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
-      headers: { Accept: 'application/json' },
-      ...(options.signal ? { signal: options.signal } : {}),
-    })
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') throw error
-    throw apiUnreachable(0)
-  }
+  return requestJson<T>('GET', path, undefined, options)
+}
 
+export async function postJson<T>(
+  path: string,
+  payload: unknown,
+  options: RequestOptions = {},
+): Promise<T> {
+  return requestJson<T>('POST', path, payload, options)
+}
+
+async function requestJson<T>(
+  method: 'GET' | 'POST',
+  path: string,
+  payload: unknown,
+  options: RequestOptions,
+): Promise<T> {
+  const headers = apiHeaders(options.headers)
+  if (payload !== undefined) headers['Content-Type'] = 'application/json'
+  const response = await apiFetch(path, {
+    method,
+    headers,
+    ...(payload !== undefined ? { body: JSON.stringify(payload) } : {}),
+    ...(options.signal ? { signal: options.signal } : {}),
+  })
   const body: unknown = await response.json().catch(() => null)
   if (response.ok || options.acceptStatuses?.includes(response.status)) {
     return body as T
   }
-
-  const headerRequestId = response.headers.get('X-Request-ID')
-  if (isErrorEnvelope(body)) {
-    throw new ApiError({
-      status: response.status,
-      code: body.error.code,
-      message: body.error.message,
-      details: body.error.details,
-      requestId: body.error.request_id ?? headerRequestId,
-    })
-  }
-  if (GATEWAY_STATUSES.has(response.status)) throw apiUnreachable(response.status, headerRequestId)
-  throw new ApiError({
-    status: response.status,
-    code: 'http_error',
-    message: `Request failed with status ${response.status}.`,
-    requestId: headerRequestId,
-  })
+  throw errorFromResponse(response, body)
 }

@@ -74,3 +74,14 @@ no path to the API process, so token streaming (FR-07) cannot work as the TDD wr
     removed, that test and the reconnect test time out.
   - Also tested: killing the LISTEN backend (`pg_terminate_backend`) reconnects, and with the
     listener stopped the polling fallback still delivers everything.
+
+## Implementation notes: client (step 3.7, 2026-12-21)
+- `followExecutionEvents` (frontend) reads the stream with `fetch()` and a small SSE parser
+  (`shared/api/sse.ts`). It reconnects with `Last-Event-ID` and `?after=` set to the last
+  delivered sequence, using the server's `retry:` value with exponential backoff (max 15 s). It
+  stops at `execution.completed` and gives up on 4xx.
+- The page loads `GET /executions/{id}`, then streams after its `last_event_sequence`.
+  `applyEvent` ignores any event at or below the loaded sequence, so a replay can never double
+  text.
+- Checked in the browser against the live stack: reloading mid-stream showed the saved text,
+  resumed, and ended identical to the server's stored output.
