@@ -21,7 +21,12 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.experiments import ExecutionStatus, ModelRunStatus
-from app.infrastructure.persistence.tables import ExecutionRow, ExperimentRow, ModelRunRow
+from app.infrastructure.persistence.tables import (
+    ExecutionEventRow,
+    ExecutionRow,
+    ExperimentRow,
+    ModelRunRow,
+)
 
 # The error fields a user may see. Diagnostics stay server-side (logs, support).
 PUBLIC_ERROR_FIELDS = (
@@ -72,6 +77,21 @@ class ExecutionView:
 
 
 @dataclass(frozen=True, slots=True)
+class StreamPosition:
+    status: ExecutionStatus
+    last_event_sequence: int
+
+
+@dataclass(frozen=True, slots=True)
+class EventView:
+    sequence: int
+    type: str
+    model_run_id: uuid.UUID | None
+    payload: dict[str, Any]
+    occurred_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
 class ExecutionListItem:
     id: uuid.UUID
     status: ExecutionStatus
@@ -114,6 +134,43 @@ class SqlExecutionReader:
             runs=tuple(_run_view(run) for _, _, run in rows),
         )
 
+    async def position(self, execution_id: uuid.UUID) -> StreamPosition | None:
+        row = (
+            await self._session.execute(
+                select(ExecutionRow.status, ExecutionRow.event_seq).where(
+                    ExecutionRow.id == execution_id, ExecutionRow.user_id == self._owner_id
+                )
+            )
+        ).one_or_none()
+        if row is None:
+            return None
+        return StreamPosition(ExecutionStatus(row.status), row.event_seq)
+
+    async def events_after(
+        self, execution_id: uuid.UUID, after: int, limit: int
+    ) -> list[EventView]:
+        rows = await self._session.scalars(
+            select(ExecutionEventRow)
+            .join(ExecutionRow, ExecutionRow.id == ExecutionEventRow.execution_id)
+            .where(
+                ExecutionRow.id == execution_id,
+                ExecutionRow.user_id == self._owner_id,
+                ExecutionEventRow.sequence > after,
+            )
+            .order_by(ExecutionEventRow.sequence)
+            .limit(limit)
+        )
+        return [
+            EventView(
+                sequence=row.sequence,
+                type=row.event_type,
+                model_run_id=row.model_run_id,
+                payload=public_payload(row.payload),
+                occurred_at=row.occurred_at,
+            )
+            for row in rows
+        ]
+
     async def latest_by_experiment(
         self, experiment_ids: list[uuid.UUID]
     ) -> dict[uuid.UUID, ExecutionListItem]:
@@ -145,6 +202,14 @@ class SqlExecutionReader:
             .limit(limit)
         )
         return [_list_item(row) for row in rows]
+
+
+def public_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    """Event payloads as users may see them: error diagnostics removed."""
+    error = payload.get("error")
+    if isinstance(error, dict):
+        return {**payload, "error": {key: error.get(key) for key in PUBLIC_ERROR_FIELDS}}
+    return payload
 
 
 def _list_item(row: ExecutionRow) -> ExecutionListItem:

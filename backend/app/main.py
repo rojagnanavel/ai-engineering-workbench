@@ -13,13 +13,18 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import executions, experiments, health, models
+from app.api import execution_events, executions, experiments, health, models
 from app.core.auth.factory import build_auth_verifier
 from app.core.config import Settings, get_settings
 from app.core.errors import ErrorEnvelope, register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
-from app.infrastructure.persistence.database import create_engine, create_session_factory
+from app.infrastructure.events.notifier import ExecutionNotifier
+from app.infrastructure.persistence.database import (
+    create_engine,
+    create_session_factory,
+    listen_dsn,
+)
 from app.infrastructure.provider_adapters.registry import build_adapter_registry
 
 
@@ -34,9 +39,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     engine = create_engine(settings)
     app.state.db_engine = engine
     app.state.db_sessions = create_session_factory(engine)
+    # One LISTEN connection for the whole process, shared by every SSE stream.
+    notifier = ExecutionNotifier(
+        listen_dsn(settings), connect_timeout_seconds=settings.db_connect_timeout_seconds
+    )
+    app.state.notifier = notifier
+    notifier.start()
     try:
         yield
     finally:
+        await notifier.stop()
         await engine.dispose()
 
 
@@ -81,4 +93,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(models.router)
     app.include_router(experiments.router)
     app.include_router(executions.router)
+    app.include_router(execution_events.router)
     return app

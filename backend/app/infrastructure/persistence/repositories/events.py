@@ -3,11 +3,14 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.experiments import EventType
 from app.infrastructure.persistence.tables import ExecutionEventRow, ExecutionRow
+
+# Wake-up channel for SSE (ADR-009). The payload is the execution ID only, never content.
+EVENTS_CHANNEL = "execution_events"
 
 
 async def append_event(
@@ -49,5 +52,9 @@ async def append_event(
             payload=payload or {},
         )
     )
+    # NOTIFY is transactional: Postgres delivers it only when this transaction
+    # commits (never on rollback), and merges identical notifications sent in the
+    # same transaction. So listeners are woken exactly when the event is readable.
+    await session.execute(select(func.pg_notify(EVENTS_CHANNEL, str(execution_id))))
     await session.flush()
     return sequence

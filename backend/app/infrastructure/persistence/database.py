@@ -7,7 +7,7 @@ does not connect; the first query does.
 
 import asyncio
 
-from sqlalchemy import text
+from sqlalchemy import make_url, text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -29,6 +29,12 @@ def create_engine(settings: Settings) -> AsyncEngine:
         pool_pre_ping=True,
         connect_args={"timeout": settings.db_connect_timeout_seconds},
     )
+
+
+def listen_dsn(settings: Settings) -> str:
+    """The database URL as plain asyncpg expects it (no SQLAlchemy driver suffix)."""
+    url = make_url(settings.database_url.get_secret_value()).set(drivername="postgresql")
+    return url.render_as_string(hide_password=False)
 
 
 def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:

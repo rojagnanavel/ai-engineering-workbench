@@ -92,6 +92,15 @@ class Settings(BaseSettings):
     # A run requeued this many times without ever reaching the provider fails.
     run_max_attempts: int = Field(default=3, ge=1, le=10)
 
+    # Live event stream (SSE, ADR-009).
+    # Fallback re-read when no NOTIFY arrives (e.g. listener reconnecting).
+    sse_poll_interval_seconds: float = Field(default=2.0, gt=0, le=60)
+    # Comment line sent when idle, so proxies don't close a quiet stream.
+    sse_heartbeat_seconds: float = Field(default=15.0, gt=0, le=120)
+    # Streams end after this; the client reconnects with Last-Event-ID.
+    # Bounds how long one request (and its auth check) can live.
+    sse_max_duration_seconds: float = Field(default=1800.0, gt=0)
+
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
