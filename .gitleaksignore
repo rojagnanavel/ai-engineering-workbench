@@ -1,0 +1,9 @@
+# Findings reviewed and accepted as false positives. Each line is one exact
+# finding (commit:file:rule:line); anything else still fails the scan.
+#
+# Commit 0996be5 (step 4.3): invented, credential-shaped test values in the
+# log-redaction tests. They were never real keys. The file now builds such
+# values at runtime, so no new findings arise from it.
+0996be58f6f732e8ae3e2d984e8b6c59ddebe806:backend/tests/test_log_redaction.py:generic-api-key:10
+0996be58f6f732e8ae3e2d984e8b6c59ddebe806:backend/tests/test_log_redaction.py:generic-api-key:12
+0996be58f6f732e8ae3e2d984e8b6c59ddebe806:backend/tests/test_log_redaction.py:jwt:13
