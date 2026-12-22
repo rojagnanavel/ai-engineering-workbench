@@ -203,6 +203,11 @@ async def test_one_failure_does_not_affect_its_sibling(
     assert failing.error is not None and failing.error["retryable"] is True
     assert failing.output  # partial output is kept (FR-08)
     assert run_events(events, failing)[-1] == "model_run.failed"
+    # The live view gets the same timings a page refresh would load.
+    failed_event = next(e for e in events if e.event_type == "model_run.failed")
+    assert failing.duration_ms is not None and failing.time_to_first_token_ms is not None
+    assert failed_event.payload["duration_ms"] == failing.duration_ms
+    assert failed_event.payload["time_to_first_token_ms"] == failing.time_to_first_token_ms
     assert events[-1].payload == {"status": "partially_failed"}
 
 

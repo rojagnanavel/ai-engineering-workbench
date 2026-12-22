@@ -65,3 +65,11 @@ Only the credential service decrypts.
 - Without master keys, API and worker still start, and mock runs still work. Saving a key
   returns 503, and real-provider runs fail with a clear error.
 - Later (M5): when a provider rejects a stored key mid-run, mark the connection `invalid`.
+
+## Implementation notes (step 4.7, 2026-12-22)
+- The provider keys page (`frontend/src/features/provider-keys/`, `?page=keys`) holds a key only
+  in the form field while it is typed. Saving is a plain request, not a TanStack `useMutation`,
+  which would keep the key in its mutation cache for minutes.
+- After a rejected or unverifiable replacement the page says the current key is unchanged, but
+  only when a working key exists. The e2e suite proves the stored connection is identical.
+- The e2e suite needs `CREDENTIAL_MASTER_KEYS`; CI generates one per run.

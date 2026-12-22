@@ -83,6 +83,8 @@ export function runToTheEnd(): ExecutionEvent[] {
         retry_after_seconds: null,
         provider_request_id: null,
       },
+      time_to_first_token_ms: 73,
+      duration_ms: 395,
     }),
     event(10, 'model_run.completed', 0, {
       finish_reason: 'stop',

@@ -38,7 +38,7 @@ body {
 
 .app-header,
 main {
-  max-width: 48rem;
+  max-width: 72rem;
   margin: 0 auto;
   padding: 1.5rem;
 }
@@ -180,7 +180,6 @@ dl {
 /* --- Milestone 3: experiment form and results ------------------------------ */
 
 main {
-  max-width: 72rem;
   display: grid;
   gap: 1.25rem;
 }
@@ -234,7 +233,8 @@ main {
   font-size: 0.85em;
 }
 
-.experiment-form button {
+.experiment-form button[type='submit'],
+.button {
   justify-self: start;
   font: inherit;
   font-weight: 600;
@@ -246,7 +246,8 @@ main {
   cursor: pointer;
 }
 
-.experiment-form button:disabled {
+.experiment-form button:disabled,
+.button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
@@ -334,4 +335,95 @@ main {
 
 .run-metrics dd {
   margin: 0;
+}
+
+/* --- Milestone 4: pages and provider keys ---------------------------------- */
+
+.page {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.page[hidden] {
+  display: none;
+}
+
+.page-nav {
+  display: flex;
+  gap: 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.page-nav button {
+  font: inherit;
+  padding: 0.5rem 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.page-nav button[aria-current='page'] {
+  color: var(--fg);
+  border-bottom-color: var(--fg);
+  font-weight: 600;
+}
+
+.provider-keys {
+  display: grid;
+  gap: 1rem;
+}
+
+.provider-keys > h2,
+.provider-keys > p {
+  margin: 0;
+}
+
+.provider-card {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.provider-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.provider-header h3,
+.provider-detail,
+.key-form p {
+  margin: 0;
+}
+
+.provider-actions {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+.key-form {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.key-form input {
+  font: inherit;
+  max-width: 32rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.done-text {
+  margin: 0;
+  color: var(--ok);
+}
+
+.done-text:empty {
+  display: none;
 }

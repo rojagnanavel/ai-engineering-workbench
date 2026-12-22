@@ -6,7 +6,7 @@ A developer workspace for systematic, observable and reproducible experiments
 across AI model providers. Configure → run → inspect → compare → save → rerun.
 
 > **Status:** Phase 1, Milestone 1 (repository and local foundation).
-> Milestone 3 complete. Milestone 4 (sign-in and provider keys) in progress. Steps 4.1–4.6: envelope encryption for provider keys, encrypted storage with an append-only audit trail, the `/providers` API (key checked before it is saved, log redaction, per-user limit), runs that use the owner's stored key (starting a run checks the provider is connected), Supabase sign-in token verification (`AUTH_MODE=supabase`, asymmetric keys only), and sign-in in the frontend with Google or email/password (`VITE_AUTH_MODE=supabase`; dev mode stays the default). M3 delivered the first mocked experiment end to end: start, worker execution, live SSE results side by side, refresh-safe UI, Playwright tests.
+> Milestone 3 complete. Milestone 4 (sign-in and provider keys) in progress. Steps 4.1–4.7: envelope encryption for provider keys, encrypted storage with an append-only audit trail, the `/providers` API (key checked before it is saved, log redaction, per-user limit), runs that use the owner's stored key (starting a run checks the provider is connected), Supabase sign-in token verification (`AUTH_MODE=supabase`, asymmetric keys only), and sign-in in the frontend with Google or email/password (`VITE_AUTH_MODE=supabase`; dev mode stays the default), and a page to connect, replace and remove provider keys. M3 delivered the first mocked experiment end to end: start, worker execution, live SSE results side by side, refresh-safe UI, Playwright tests.
 
 ## Source documents
 

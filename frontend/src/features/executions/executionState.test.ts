@@ -18,6 +18,7 @@ describe('applyEvent', () => {
     expect(fast!.timing.duration_ms).toBe(1500)
     expect(failing).toMatchObject({ status: 'failed', output: 'Partial ' })
     expect(failing!.error?.code).toBe('provider_unavailable')
+    expect(failing!.timing).toMatchObject({ time_to_first_token_ms: 73, duration_ms: 395 })
   })
 
   it('ignores events at or below the loaded sequence, so text is never doubled', () => {

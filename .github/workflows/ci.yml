@@ -109,7 +109,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Configure the stack
         # .env.example is a working local configuration (dev auth, mock provider only).
-        run: cp .env.example .env
+        # The master key for stored provider keys is made up per run, never committed.
+        run: |
+          cp .env.example .env
+          sed -i "s|^CREDENTIAL_MASTER_KEYS=.*|CREDENTIAL_MASTER_KEYS=1:$(openssl rand -base64 32)|" .env
       - name: Start postgres, migrate, api and worker
         # --wait: returns once api is healthy and worker is running; migrate must
         # have completed successfully before either starts (depends_on).

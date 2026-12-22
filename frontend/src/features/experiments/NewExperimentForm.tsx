@@ -11,9 +11,13 @@ import {
 
 interface Props {
   onStarted: (executionId: string) => void
+  /** Shown when a run is refused because a provider key is missing or rejected. */
+  onOpenKeys: () => void
 }
 
-export function NewExperimentForm({ onStarted }: Props) {
+const KEY_ISSUES = new Set(['provider_not_connected', 'provider_key_invalid'])
+
+export function NewExperimentForm({ onStarted, onOpenKeys }: Props) {
   const models = useQuery({ queryKey: ['models'], queryFn: ({ signal }) => listModels(signal) })
   const [prompt, setPrompt] = useState('')
   const [systemPrompt, setSystemPrompt] = useState('')
@@ -128,6 +132,11 @@ export function NewExperimentForm({ onStarted }: Props) {
                 </li>
               ))}
             </ul>
+          )}
+          {issues.some((issue) => KEY_ISSUES.has(issue.code)) && (
+            <button type="button" className="link-button" onClick={onOpenKeys}>
+              Open provider keys
+            </button>
           )}
         </div>
       )}

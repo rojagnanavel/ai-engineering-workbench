@@ -54,7 +54,13 @@ export function applyEvent(execution: Execution, event: ExecutionEvent): Executi
           ...run,
           status: 'failed',
           error: (payload.error as RunError | undefined) ?? null,
-          timing: { ...run.timing, completed_at: event.occurred_at },
+          // Absent when a crashed worker's run was recovered: nobody measured it.
+          timing: {
+            ...run.timing,
+            time_to_first_token_ms: (payload.time_to_first_token_ms as number | null) ?? null,
+            duration_ms: (payload.duration_ms as number | null) ?? null,
+            completed_at: event.occurred_at,
+          },
         }
       default:
         return run // event types added later (e.g. cancellation) don't break old clients

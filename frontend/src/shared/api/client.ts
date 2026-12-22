@@ -103,8 +103,21 @@ export async function postJson<T>(
   return requestJson<T>('POST', path, payload, options)
 }
 
+export async function putJson<T>(
+  path: string,
+  payload: unknown,
+  options: RequestOptions = {},
+): Promise<T> {
+  return requestJson<T>('PUT', path, payload, options)
+}
+
+/** For endpoints that answer 204 No Content. */
+export async function deleteResource(path: string, options: RequestOptions = {}): Promise<void> {
+  await requestJson<null>('DELETE', path, undefined, options)
+}
+
 async function requestJson<T>(
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
   payload: unknown,
   options: RequestOptions,

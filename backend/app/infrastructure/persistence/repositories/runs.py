@@ -167,7 +167,11 @@ class SqlRunQueue:
                 execution_id=run.execution_id,
                 event_type=EventType.MODEL_RUN_FAILED,
                 model_run_id=run.id,
-                payload={"error": outcome.error},
+                payload={
+                    "error": outcome.error,
+                    "time_to_first_token_ms": outcome.time_to_first_token_ms,
+                    "duration_ms": outcome.duration_ms,
+                },
             )
             await self._refresh_execution(session, run.execution_id)
 
