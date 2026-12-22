@@ -79,7 +79,10 @@ export async function followExecutionEvents(
     const response = await apiFetch(
       `/api/v1/executions/${encodeURIComponent(executionId)}/events?after=${lastSequence}`,
       {
-        headers: apiHeaders({ Accept: 'text/event-stream', 'Last-Event-ID': String(lastSequence) }),
+        headers: await apiHeaders({
+          Accept: 'text/event-stream',
+          'Last-Event-ID': String(lastSequence),
+        }),
         signal: options.signal,
       },
     )

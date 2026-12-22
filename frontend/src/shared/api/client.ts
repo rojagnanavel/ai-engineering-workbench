@@ -1,4 +1,4 @@
-import { getAccessToken } from '../auth/token'
+import { getAccessToken, reportUnauthorized } from '../auth/token'
 import { ApiError, isErrorEnvelope } from './errors'
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
@@ -28,8 +28,10 @@ export interface RequestOptions {
 }
 
 /** Accept + Authorization (when signed in), plus any extra headers. */
-export function apiHeaders(extra: Record<string, string> = {}): Record<string, string> {
-  const token = getAccessToken()
+export async function apiHeaders(
+  extra: Record<string, string> = {},
+): Promise<Record<string, string>> {
+  const token = await getAccessToken()
   return {
     Accept: 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -58,14 +60,23 @@ export function errorFromResponse(response: Response, body: unknown): ApiError {
   })
 }
 
-/** fetch(), with any network failure (not an abort) turned into "api_unreachable". */
+/**
+ * fetch(), with any network failure (not an abort) turned into "api_unreachable".
+ * A 401 to a request that carried a token means the session is no longer valid,
+ * so the auth layer is told (it signs the user out on this device).
+ */
 export async function apiFetch(path: string, init: RequestInit): Promise<Response> {
+  let response: Response
   try {
-    return await fetch(`${API_BASE_URL}${path}`, init)
+    response = await fetch(`${API_BASE_URL}${path}`, init)
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error
     throw apiUnreachable(0)
   }
+  if (response.status === 401 && new Headers(init.headers).has('Authorization')) {
+    reportUnauthorized()
+  }
+  return response
 }
 
 /**
@@ -98,7 +109,7 @@ async function requestJson<T>(
   payload: unknown,
   options: RequestOptions,
 ): Promise<T> {
-  const headers = apiHeaders(options.headers)
+  const headers = await apiHeaders(options.headers)
   if (payload !== undefined) headers['Content-Type'] = 'application/json'
   const response = await apiFetch(path, {
     method,

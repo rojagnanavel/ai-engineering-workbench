@@ -43,6 +43,76 @@ main {
   padding: 1.5rem;
 }
 
+.app-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.user-menu {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+
+.auth-card {
+  max-width: 24rem;
+  margin: 2rem auto;
+}
+
+.auth-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.auth-form label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.google-button {
+  width: 100%;
+}
+
+.divider {
+  text-align: center;
+  color: var(--muted);
+  margin: 0.75rem 0;
+}
+
+.hint,
+.switch-mode {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.switch-mode {
+  margin-top: 1rem;
+}
+
+.notice {
+  border-left: 3px solid var(--pending);
+  padding-left: 0.75rem;
+}
+
 .app-header h1 {
   margin: 0;
   font-size: 1.5rem;
