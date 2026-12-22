@@ -36,9 +36,9 @@ def test_docs_are_disabled_in_production(monkeypatch: pytest.MonkeyPatch) -> Non
     # managed KMS (deferred, ADR-006/008). model_copy skips validation, so this
     # tests only that the app hides its docs when it believes it is in production.
     monkeypatch.setattr("app.main.build_auth_verifier", lambda _settings: object())
-    prod_settings = make_settings(auth_mode="supabase").model_copy(
-        update={"app_env": AppEnv.PRODUCTION}
-    )
+    prod_settings = make_settings(
+        auth_mode="supabase", supabase_url="https://example.supabase.co"
+    ).model_copy(update={"app_env": AppEnv.PRODUCTION})
     assert prod_settings.is_production
     prod = create_app(prod_settings)
     with TestClient(prod) as client:

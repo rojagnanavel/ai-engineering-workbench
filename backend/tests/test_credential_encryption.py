@@ -203,7 +203,10 @@ class TestSettings:
     def test_production_refuses_local_master_keys(self) -> None:
         with pytest.raises(ValidationError, match="CREDENTIAL_KEY_PROVIDER=local"):
             make_settings(
-                app_env="production", auth_mode="supabase", credential_master_keys=key_entry(1, K1)
+                app_env="production",
+                auth_mode="supabase",
+                supabase_url="https://example.supabase.co",
+                credential_master_keys=key_entry(1, K1),
             )
 
 

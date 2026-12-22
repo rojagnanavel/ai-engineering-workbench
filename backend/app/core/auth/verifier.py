@@ -22,9 +22,19 @@ class InvalidCredentialsError(Exception):
     """
 
 
+class AuthUnavailableError(Exception):
+    """The verifier can't decide right now (e.g. signing keys couldn't be loaded).
+
+    Not the caller's fault, so it becomes a retryable 503, not a 401 that would
+    make the frontend sign the user out.
+    """
+
+
 class AuthVerifier(Protocol):
     async def verify(self, token: str) -> Principal:
         """Return the principal for a valid bearer token, or raise InvalidCredentialsError.
+
+        Raises AuthUnavailableError when validity can't be determined.
 
         Async because real verification may fetch signing keys (JWKS) over the network.
         """

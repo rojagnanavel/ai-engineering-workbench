@@ -14,8 +14,8 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.auth import AuthVerifier, InvalidCredentialsError, Principal
-from app.core.errors import UnauthenticatedError
+from app.core.auth import AuthUnavailableError, AuthVerifier, InvalidCredentialsError, Principal
+from app.core.errors import AuthUnavailableHttpError, UnauthenticatedError
 from app.domain.identity import User
 from app.infrastructure.persistence.repositories.users import SqlUserRepository
 
@@ -41,6 +41,9 @@ async def get_current_principal(
         # The reason is logged for diagnosis; the token itself never is.
         logger.info("auth_rejected", extra={"ctx": {"reason": str(exc)}})
         raise UnauthenticatedError() from None
+    except AuthUnavailableError as exc:
+        logger.warning("auth_unavailable", extra={"ctx": {"reason": str(exc)}})
+        raise AuthUnavailableHttpError() from None
 
 
 CurrentPrincipal = Annotated[Principal, Depends(get_current_principal)]

@@ -20,3 +20,20 @@ out of business modules.
 - Development uses a **hosted Supabase project** (free tier) that the developer creates.
   Dev auth (ADR-012) stays the default for local work, tests and CI.
 - Browser session storage was reviewed: see ADR-016.
+
+## Implementation notes (step 4.5, 2026-12-21)
+- `SupabaseJwtVerifier` (`app/core/auth/supabase.py`, PyJWT) checks every access token locally:
+  size limit, header, **ES256/RS256 only** (HS256 and `none` refused, so no shared secret lives in
+  the backend and the token can't choose the algorithm), signature against the JWKS key its `kid`
+  names (the key's algorithm must match the header), then `iss`, `aud`, `exp`, `iat`, `sub`, all
+  required, with 30 s clock leeway. Anonymous sessions (`is_anonymous`) are refused (FR-01).
+- JWKS from `{SUPABASE_URL}/auth/v1/.well-known/jwks.json`: cached 10 min, refetched early for
+  an unknown `kid` (key rotation), at most once per 30 s cooldown, with concurrent requests
+  sharing one fetch. Entries that aren't public asymmetric signing keys (`oct`, private keys,
+  `use: enc`, malformed) are skipped, never trusted.
+- A Supabase outage doesn't sign anyone out: cached keys keep working. If no keys were ever
+  loaded, requests get a retryable **503 `auth_unavailable`** (Retry-After), not a 401.
+- `AUTH_MODE=supabase` requires `SUPABASE_URL` (https; http only for localhost). The backend
+  needs no Supabase anon or service key.
+- Tests sign tokens with generated keys and serve the JWKS in memory; CI needs no project.
+- **Project requirement:** the Supabase project must use asymmetric JWT signing keys.

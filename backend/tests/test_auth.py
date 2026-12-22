@@ -102,9 +102,9 @@ def test_dev_verifier_refuses_production_even_if_settings_guard_is_bypassed() ->
         DevAuthVerifier(token=SecretStr("x"), subject="s", app_env=AppEnv.PRODUCTION)
 
 
-def test_supabase_mode_fails_closed_until_implemented() -> None:
+def test_supabase_mode_without_a_project_url_refuses_to_start() -> None:
     # Better to refuse to start than to start with no real verification.
-    with pytest.raises(NotImplementedError, match="Milestone 4"):
+    with pytest.raises(ValueError, match="requires SUPABASE_URL"):
         create_app(make_settings(auth_mode="supabase"))
 
 

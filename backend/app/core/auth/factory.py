@@ -1,4 +1,5 @@
 from app.core.auth.dev import DevAuthVerifier
+from app.core.auth.supabase import JwksCache, SupabaseJwtVerifier, supabase_issuer
 from app.core.auth.verifier import AuthVerifier
 from app.core.config import AuthMode, Settings
 
@@ -11,6 +12,17 @@ def build_auth_verifier(settings: Settings) -> AuthVerifier:
             subject=settings.dev_auth_subject,
             app_env=settings.app_env,
         )
-    # Fail closed: until Supabase verification exists (Milestone 4), the
-    # supabase mode refuses to start rather than accepting every request.
-    raise NotImplementedError("AUTH_MODE=supabase is implemented in Milestone 4")
+    if settings.supabase_url is None:  # settings validation already refuses this
+        raise RuntimeError("AUTH_MODE=supabase requires SUPABASE_URL")
+    issuer = supabase_issuer(settings.supabase_url)
+    return SupabaseJwtVerifier(
+        issuer=issuer,
+        audience=settings.auth_jwt_audience,
+        keys=JwksCache(
+            issuer + "/.well-known/jwks.json",
+            ttl_seconds=settings.auth_jwks_cache_seconds,
+            refresh_cooldown_seconds=settings.auth_jwks_refresh_cooldown_seconds,
+            timeout_seconds=settings.auth_jwks_timeout_seconds,
+        ),
+        leeway_seconds=settings.auth_clock_skew_seconds,
+    )

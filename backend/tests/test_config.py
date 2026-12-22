@@ -19,14 +19,21 @@ def test_production_refuses_dev_auth() -> None:
 
 def test_production_refuses_wildcard_cors() -> None:
     with pytest.raises(ValidationError, match="Wildcard CORS"):
-        make_settings(app_env="production", auth_mode="supabase", cors_allowed_origins="*")
+        make_settings(
+            app_env="production",
+            auth_mode="supabase",
+            supabase_url="https://example.supabase.co",
+            cors_allowed_origins="*",
+        )
 
 
 def test_production_with_real_auth_passes_the_auth_guard() -> None:
     # Production is not deployable until a managed KMS exists (ADR-006, deferred
     # with hosting, ADR-008): the only remaining refusal is the key provider.
     with pytest.raises(ValidationError) as caught:
-        make_settings(app_env="production", auth_mode="supabase")
+        make_settings(
+            app_env="production", auth_mode="supabase", supabase_url="https://example.supabase.co"
+        )
     errors = caught.value.errors()
     assert len(errors) == 1
     assert "CREDENTIAL_KEY_PROVIDER=local" in errors[0]["msg"]
@@ -78,7 +85,12 @@ def test_validation_errors_do_not_echo_inputs() -> None:
 
 def test_production_refuses_mock_provider() -> None:
     with pytest.raises(ValidationError, match="MOCK_PROVIDER_ENABLED is not allowed"):
-        make_settings(app_env="production", auth_mode="supabase", mock_provider_enabled=True)
+        make_settings(
+            app_env="production",
+            auth_mode="supabase",
+            supabase_url="https://example.supabase.co",
+            mock_provider_enabled=True,
+        )
 
 
 def test_mock_provider_is_off_by_default() -> None:

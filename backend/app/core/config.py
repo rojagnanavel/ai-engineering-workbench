@@ -12,6 +12,7 @@ from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal, Self
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -51,6 +52,18 @@ class Settings(BaseSettings):
     # fixed local identity in development and is refused in production.
     dev_auth_token: SecretStr = SecretStr("dev-local-token")
     dev_auth_subject: str = Field(default="dev-user", min_length=1, max_length=255)
+    # AUTH_MODE=supabase only (ADR-005): the project URL, e.g.
+    # https://<ref>.supabase.co. Tokens must come from this project's issuer.
+    # Public, not a secret; the anon/service keys are never needed here.
+    supabase_url: str | None = None
+    auth_jwt_audience: str = Field(default="authenticated", min_length=1)
+    # Signing keys are cached, and refetched early only for an unknown key id,
+    # at most once per cooldown.
+    auth_jwks_cache_seconds: float = Field(default=600.0, ge=60, le=86400)
+    auth_jwks_refresh_cooldown_seconds: float = Field(default=30.0, ge=1, le=3600)
+    auth_jwks_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
+    # Tolerated clock difference for exp/iat checks. Small: tokens live ~1 hour.
+    auth_clock_skew_seconds: float = Field(default=30.0, ge=0, le=120)
     live_providers_enabled: bool = False
     # Deterministic mock models (ADR-012). Off unless set: a deployment that
     # forgets this flag never shows fake models. Refused in production.
@@ -156,6 +169,25 @@ class Settings(BaseSettings):
         if self.credential_master_keys is None:
             return {}
         return _parse_master_keys(self.credential_master_keys.get_secret_value())
+
+    @field_validator("supabase_url")
+    @classmethod
+    def _check_supabase_url(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        parsed = urlsplit(value.strip())
+        local = parsed.hostname in {"localhost", "127.0.0.1", "::1"}
+        if parsed.scheme != "https" and not (parsed.scheme == "http" and local):
+            raise ValueError("SUPABASE_URL must use https (http only for localhost)")
+        if not parsed.hostname or parsed.query or parsed.fragment or parsed.path not in {"", "/"}:
+            raise ValueError("SUPABASE_URL must be the project URL, e.g. https://<ref>.supabase.co")
+        return value.strip().rstrip("/")
+
+    @model_validator(mode="after")
+    def _supabase_needs_url(self) -> Self:
+        if self.auth_mode is AuthMode.SUPABASE and self.supabase_url is None:
+            raise ValueError("AUTH_MODE=supabase requires SUPABASE_URL")
+        return self
 
     @model_validator(mode="after")
     def _production_guard(self) -> Self:

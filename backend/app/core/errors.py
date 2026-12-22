@@ -106,6 +106,15 @@ class ServiceUnavailableError(AppError):
     message = "This feature is temporarily unavailable."
 
 
+class AuthUnavailableHttpError(ServiceUnavailableError):
+    code = "auth_unavailable"
+    message = "Sign-in can't be checked right now. Please try again shortly."
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.headers = {"Retry-After": "30"}
+
+
 def error_response(
     status_code: int,
     code: str,
