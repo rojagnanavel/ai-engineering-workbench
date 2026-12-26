@@ -4,7 +4,7 @@ import uuid
 from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.start_experiment import ExecutionSummary, PlannedRun, RunSummary
@@ -57,6 +57,19 @@ class SqlExecutionStore:
             text("SELECT pg_advisory_xact_lock(hashtextextended(:lock_key, 0))"),
             {"lock_key": f"execution-idempotency:{self._owner_id}:{key}"},
         )
+
+    async def lock_and_count_active(self) -> int:
+        await self._session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:lock_key, 0))"),
+            {"lock_key": f"execution-start:{self._owner_id}"},
+        )
+        active = [status.value for status in ExecutionStatus if not status.is_terminal]
+        count = await self._session.scalar(
+            select(func.count())
+            .select_from(ExecutionRow)
+            .where(ExecutionRow.user_id == self._owner_id, ExecutionRow.status.in_(active))
+        )
+        return count or 0
 
     async def find_by_idempotency_key(self, key: str) -> ExecutionSummary | None:
         row = await self._session.execute(

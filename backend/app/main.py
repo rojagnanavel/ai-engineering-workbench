@@ -18,6 +18,7 @@ from app.api import execution_events, executions, experiments, health, models, p
 from app.core.auth.factory import build_auth_verifier
 from app.core.config import Settings, get_settings
 from app.core.errors import ErrorEnvelope, register_exception_handlers
+from app.core.http_security import RequestBodyLimitMiddleware, SecurityHeadersMiddleware
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.core.rate_limit import SlidingWindowLimiter
@@ -92,20 +93,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.provider_key_limiter = SlidingWindowLimiter(
         settings.provider_key_saves_per_minute, window_seconds=60
     )
+    app.state.experiment_limiter = SlidingWindowLimiter(
+        settings.experiment_starts_per_minute, window_seconds=60
+    )
 
     register_exception_handlers(app)
 
     # Middleware order: the last one added is the outermost. RequestContext
-    # must be outermost so that every response, even a CORS preflight or a 500,
-    # gets a request ID.
+    # wraps everything that can produce a response, so even a CORS preflight or
+    # a 500 gets a request ID. SecurityHeaders sits outside it for the same
+    # reason: the 500 that RequestContext writes needs the headers too.
+    app.add_middleware(RequestBodyLimitMiddleware, max_bytes=settings.max_request_body_bytes)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_allowed_origins,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "Last-Event-ID"],
-        expose_headers=["X-Request-ID"],
+        expose_headers=["X-Request-ID", "Retry-After"],
     )
     app.add_middleware(RequestContextMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware, hsts=settings.is_production)
 
     app.include_router(health.router)
     app.include_router(models.router)

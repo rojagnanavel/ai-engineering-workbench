@@ -332,3 +332,80 @@ async def test_requires_authentication(schema_at_head: str, models: dict[str, uu
     ):
         response = await client.post(URL, json=body(models), headers=key())
     assert response.status_code == 401
+
+
+# --- abuse limits (step 4.8, TDD §9) --------------------------------------------------
+
+
+async def limited(
+    database_url: str, token: str = ALICE, **overrides: Any
+) -> AsyncIterator[httpx.AsyncClient]:
+    app = make_app(database_url, token=token, **overrides)
+    async with app.router.lifespan_context(app), await client_for(app, token) as client:
+        yield client
+
+
+async def test_active_executions_are_capped_per_user(
+    schema_at_head: str, models: dict[str, uuid.UUID], sessions: Sessions
+) -> None:
+    async for client in limited(schema_at_head, max_active_executions_per_user=3):
+        # All at once: without the per-user lock, each would count before any commits.
+        keys = [key() for _ in range(8)]
+        responses = await asyncio.gather(
+            *(client.post(URL, json=body(models), headers=k) for k in keys)
+        )
+        assert sorted(r.status_code for r in responses) == [201] * 3 + [429] * 5
+        refused = next(r for r in responses if r.status_code == 429)
+        assert refused.json()["error"]["code"] == "too_many_active_executions"
+        assert await count(sessions, ExecutionRow) == 3
+        assert await count(sessions, ExperimentRow) == 3  # a refusal leaves nothing behind
+
+        # A retry of an accepted request still gets its result at the cap.
+        accepted = next(i for i, r in enumerate(responses) if r.status_code == 201)
+        again = await client.post(URL, json=body(models), headers=keys[accepted])
+        assert again.status_code == 201
+        assert again.headers["Idempotent-Replayed"] == "true"
+        # Saving without running isn't execution, so it's allowed.
+        draft = await client.post(URL, json=body(models, run=False))
+        assert draft.status_code == 201
+
+        async for bob in limited(schema_at_head, BOB, max_active_executions_per_user=3):
+            assert (await bob.post(URL, json=body(models), headers=key())).status_code == 201
+
+        async with sessions() as session, session.begin():
+            await session.execute(
+                text(
+                    "UPDATE executions SET status = 'completed', completed_at = now(),"
+                    " started_at = coalesce(started_at, now())"
+                    " WHERE id = (SELECT id FROM executions WHERE user_id ="
+                    " (SELECT id FROM users WHERE auth_subject = :s) LIMIT 1)"
+                ),
+                {"s": ALICE},
+            )
+        assert (await client.post(URL, json=body(models), headers=key())).status_code == 201
+
+
+async def test_starts_are_rate_limited_per_user(
+    schema_at_head: str, models: dict[str, uuid.UUID], sessions: Sessions
+) -> None:
+    async for client in limited(schema_at_head, experiment_starts_per_minute=2):
+        for _ in range(2):
+            assert (await client.post(URL, json=body(models, run=False))).status_code == 201
+        refused = await client.post(URL, json=body(models, run=False))
+        assert refused.status_code == 429
+        assert refused.json()["error"]["code"] == "rate_limited"
+        assert 1 <= int(refused.headers["Retry-After"]) <= 60
+    assert await count(sessions, ExperimentRow) == 2
+
+
+async def test_the_system_prompt_has_a_limit_too(
+    schema_at_head: str, models: dict[str, uuid.UUID], sessions: Sessions
+) -> None:
+    async for client in limited(schema_at_head, max_prompt_chars=50):
+        payload = body(models, "mock-fast", prompt="short", system_prompt="x" * 51)
+        response = await client.post(URL, json=payload, headers=key())
+        assert response.status_code == 422
+        assert [d["code"] for d in response.json()["error"]["details"]] == [
+            "system_prompt_too_long"
+        ]
+    assert await count(sessions, ExperimentRow) == 0

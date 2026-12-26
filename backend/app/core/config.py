@@ -71,7 +71,14 @@ class Settings(BaseSettings):
 
     # Execution limits (FR-04, TDD §9 abuse protection). Configurable, never unbounded.
     max_models_per_execution: int = Field(default=5, ge=1, le=10)
+    # Applies to the prompt and to the system prompt, each.
     max_prompt_chars: int = Field(default=50_000, ge=1, le=500_000)
+    # Room for both prompts at their limit, even with every character escaped.
+    max_request_body_bytes: int = Field(default=1_048_576, ge=1024, le=20_971_520)
+    # Per user: how often experiments may be started, and how many executions
+    # may be queued or running at once (each can hold several model runs).
+    experiment_starts_per_minute: int = Field(default=30, ge=1, le=600)
+    max_active_executions_per_user: int = Field(default=5, ge=1, le=100)
 
     cors_allowed_origins: Annotated[list[str], NoDecode] = Field(default_factory=list)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"

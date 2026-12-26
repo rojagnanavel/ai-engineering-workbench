@@ -53,4 +53,15 @@ Option 1, with compensating controls:
   the new user. **Google sign-in is not set up or
   tested yet** (before 4.8).
 - The e2e suite uses the dev identity, so it needs a backend with `AUTH_MODE=dev`.
-- Still to do in step 4.8: the Content Security Policy that this ADR relies on.
+
+## Implementation notes (step 4.8, 2026-12-26)
+- The policy is defined once in `frontend/src/security/csp.ts`. The build writes it into
+  `index.html`, so no host can forget it; `vite preview` also sends it as a header with
+  `frame-ancestors`, which only works there. Production hosting must send the same headers.
+- Scripts, styles and images only from our own origin; connections only to our origin, plus the
+  API and Supabase origins set at build time; Trusted Types on. No `unsafe-*`, wildcard or
+  third-party source.
+- The dev server (`pnpm dev`) has no policy, because hot reloading needs inline scripts. The e2e
+  suite tests the built app.
+- Testing note: Playwright exempts code run directly in `evaluate()` from the eval rule and
+  reports blocked requests as sent, so the tests attack from a timer and use a real second server.

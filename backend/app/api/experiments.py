@@ -18,10 +18,19 @@ from app.application.start_experiment import (
     RequestedModel,
     SelectionInvalidError,
     StartExperiment,
+    TooManyActiveExecutionsError,
     start_experiment,
 )
 from app.core.config import Settings
-from app.core.errors import BadRequestError, ConflictError, NotFoundError, UnprocessableError
+from app.core.errors import (
+    AppError,
+    BadRequestError,
+    ConflictError,
+    NotFoundError,
+    TooManyRequestsError,
+    UnprocessableError,
+)
+from app.core.rate_limit import SlidingWindowLimiter
 from app.domain.catalogue import CatalogueModel
 from app.domain.experiments import ExecutionStatus, ModelRunStatus
 from app.domain.generation import GenerationSettings
@@ -43,6 +52,11 @@ router = APIRouter(prefix="/api/v1/experiments", tags=["experiments"])
 class IdempotencyKeyReusedError(ConflictError):
     code = "idempotency_key_reused"
     message = "This Idempotency-Key was already used for a different request."
+
+
+class TooManyActiveError(AppError):
+    status_code = 429
+    code = "too_many_active_executions"
 
 
 IdempotencyKey = Annotated[
@@ -123,7 +137,7 @@ def fingerprint(body: CreateExperimentIn) -> str:
     "",
     status_code=status.HTTP_201_CREATED,
     response_model=CreateExperimentOut,
-    responses={400: {}, 409: {}, 422: {}},
+    responses={400: {}, 409: {}, 413: {}, 422: {}, 429: {}},
 )
 async def create_experiment(
     body: CreateExperimentIn,
@@ -133,6 +147,9 @@ async def create_experiment(
     session: DbSession,
     idempotency_key: IdempotencyKey = None,
 ) -> CreateExperimentOut:
+    limiter: SlidingWindowLimiter = request.app.state.experiment_limiter
+    if (wait := limiter.check(user.id)) is not None:
+        raise TooManyRequestsError(wait)
     settings: Settings = request.app.state.settings
     adapters: AdapterRegistry = request.app.state.adapters
     command = StartExperiment(
@@ -162,7 +179,11 @@ async def create_experiment(
             catalogue=_Catalogue(SqlModelCatalogue(session), settings.mock_provider_enabled),
             transaction=session,
             available_providers=adapters.providers,
-            limits=Limits(settings.max_models_per_execution, settings.max_prompt_chars),
+            limits=Limits(
+                settings.max_models_per_execution,
+                settings.max_prompt_chars,
+                settings.max_active_executions_per_user,
+            ),
             connections={
                 c.provider: c.status
                 for c in await SqlProviderConnectionRepository(session, user.id).list()
@@ -170,6 +191,10 @@ async def create_experiment(
         )
     except IdempotencyKeyRequiredError:
         raise BadRequestError("An Idempotency-Key header is required when run is true.") from None
+    except TooManyActiveExecutionsError as error:
+        raise TooManyActiveError(
+            f"You already have {error.limit} experiments running. Wait for one to finish."
+        ) from None
     except IdempotencyConflictError:
         raise IdempotencyKeyReusedError() from None
     except SelectionInvalidError as invalid:

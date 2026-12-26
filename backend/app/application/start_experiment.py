@@ -64,6 +64,11 @@ class ExecutionStore(Protocol):
 
     async def find_by_idempotency_key(self, key: str) -> ExecutionSummary | None: ...
 
+    async def lock_and_count_active(self) -> int:
+        """The owner's queued and running executions. Other starts by the same
+        owner wait until this transaction ends, so the count can't go stale."""
+        ...
+
     async def create(
         self,
         *,
@@ -108,6 +113,7 @@ class StartExperiment:
 class Limits:
     max_models: int
     max_prompt_chars: int
+    max_active_executions: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,6 +137,12 @@ class IdempotencyKeyRequiredError(Exception):
 
 class IdempotencyConflictError(Exception):
     """The key was already used for a *different* request (ADR-010: 409)."""
+
+
+class TooManyActiveExecutionsError(Exception):
+    def __init__(self, limit: int) -> None:
+        super().__init__(f"{limit} executions already active")
+        self.limit = limit
 
 
 # --- the use case ---------------------------------------------------------------------
@@ -202,6 +214,11 @@ async def start_experiment(
 
     execution = None
     if command.run and command.idempotency_key:  # key presence was checked above
+        # After the replay check (a retry must get its result, not a refusal) and
+        # last before inserting, so the owner's lock is held only briefly.
+        if await executions.lock_and_count_active() >= limits.max_active_executions:
+            await transaction.rollback()  # also undoes the experiment added above
+            raise TooManyActiveExecutionsError(limits.max_active_executions)
         execution = await executions.create(
             experiment_id=experiment.id,
             experiment_name=experiment.name,
@@ -236,6 +253,15 @@ async def _plan_runs(
                 "prompt_too_long",
                 f"The prompt may be at most {limits.max_prompt_chars} characters.",
                 "prompt",
+            )
+        )
+    if command.system_prompt and len(command.system_prompt) > limits.max_prompt_chars:
+        issues.append(
+            SelectionIssue(
+                None,
+                "system_prompt_too_long",
+                f"The system prompt may be at most {limits.max_prompt_chars} characters.",
+                "system_prompt",
             )
         )
     if not 1 <= len(command.models) <= limits.max_models:
