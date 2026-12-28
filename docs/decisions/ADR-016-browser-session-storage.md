@@ -50,8 +50,8 @@ Option 1, with compensating controls:
   and "the service isn't responding" has its own message.
 - Checked live on 2026-12-22 with a hosted Supabase project (ES256): sign-up with email
   confirmation, the backend accepting the real token, and a run saved under
-  the new user. **Google sign-in is not set up or
-  tested yet** (before 4.8).
+  the new user. Google sign-in was
+  later left out of the MVP (ADR-005).
 - The e2e suite uses the dev identity, so it needs a backend with `AUTH_MODE=dev`.
 
 ## Implementation notes (step 4.8, 2026-12-26)

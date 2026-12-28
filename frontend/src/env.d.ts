@@ -11,6 +11,8 @@ interface ImportMetaEnv {
   readonly VITE_DEV_AUTH_TOKEN?: string
   /** VITE_AUTH_MODE=supabase: the project URL, e.g. https://<ref>.supabase.co. Public. */
   readonly VITE_SUPABASE_URL?: string
+  /** VITE_AUTH_MODE=supabase: "true" shows "Continue with Google". Off by default. */
+  readonly VITE_AUTH_GOOGLE_ENABLED?: string
   /**
    * VITE_AUTH_MODE=supabase: the project's publishable (anon) key. Designed to
    * ship in browsers; data access is still enforced by our backend. Never the

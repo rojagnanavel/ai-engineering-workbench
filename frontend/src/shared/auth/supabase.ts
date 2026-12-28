@@ -112,7 +112,10 @@ function failure(error: AuthError, action: 'signIn' | 'signUp' | 'google'): Auth
   return new AuthFailure(friendlyError(error, action))
 }
 
-export function createSupabaseAuthClient(auth: SupabaseAuthApi): AuthClient {
+export function createSupabaseAuthClient(
+  auth: SupabaseAuthApi,
+  { googleEnabled = false }: { googleEnabled?: boolean } = {},
+): AuthClient {
   let state: AuthState = { status: 'loading' }
   const listeners = new Set<(s: AuthState) => void>()
   const redirectError = takeRedirectError()
@@ -136,6 +139,7 @@ export function createSupabaseAuthClient(auth: SupabaseAuthApi): AuthClient {
 
   return {
     mode: 'supabase',
+    googleEnabled,
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener)

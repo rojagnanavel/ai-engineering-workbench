@@ -37,3 +37,10 @@ out of business modules.
   needs no Supabase anon or service key.
 - Tests sign tokens with generated keys and serve the JWKS in memory; CI needs no project.
 - **Project requirement:** the Supabase project must use asymmetric JWT signing keys.
+
+## Scope change (2026-12-28): Google sign-in left out of the MVP
+Decided by the project owner, to finish the MVP sooner. The PRD (FR-01) asks for Google as well
+as email/password, so this is a deliberate gap. The code stays, tested but never tried with a
+real Google account, and the button is hidden unless `VITE_AUTH_GOOGLE_ENABLED=true`. To add it
+later: create an OAuth client in Google Cloud, enable Google in Supabase, set the flag, and check
+it live. No code change is expected.

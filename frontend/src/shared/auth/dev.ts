@@ -15,6 +15,7 @@ export function createDevAuthClient(): AuthClient {
   const unavailable = () => Promise.reject(new AuthFailure('Sign-in is disabled in dev mode.'))
   return {
     mode: 'dev',
+    googleEnabled: false,
     getState: () => state,
     subscribe: (listener) => {
       listener(state)

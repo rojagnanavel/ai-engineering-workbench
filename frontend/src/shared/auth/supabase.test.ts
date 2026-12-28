@@ -210,6 +210,22 @@ describe('configuration', () => {
     expect(createAuthClientFromEnv(env({})).mode).toBe('dev')
   })
 
+  it.each([
+    [undefined, false],
+    ['false', false],
+    ['true', true],
+  ])('offers Google only when explicitly enabled (%s)', (flag, expected) => {
+    const client = createAuthClientFromEnv(
+      env({
+        VITE_AUTH_MODE: 'supabase',
+        VITE_SUPABASE_URL: 'https://x.supabase.co',
+        VITE_SUPABASE_PUBLISHABLE_KEY: 'publishable',
+        ...(flag ? { VITE_AUTH_GOOGLE_ENABLED: flag } : {}),
+      }),
+    )
+    expect(client.googleEnabled).toBe(expected)
+  })
+
   it('refuses an unknown mode', () => {
     expect(() => createAuthClientFromEnv(env({ VITE_AUTH_MODE: 'none' }))).toThrow(/VITE_AUTH_MODE/)
   })

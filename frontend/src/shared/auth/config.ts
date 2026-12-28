@@ -18,5 +18,7 @@ export function createAuthClientFromEnv(env: ImportMetaEnv = import.meta.env): A
       'VITE_AUTH_MODE=supabase needs VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY',
     )
   }
-  return createSupabaseAuthClient(createSupabaseAuthApi(url, key))
+  return createSupabaseAuthClient(createSupabaseAuthApi(url, key), {
+    googleEnabled: env.VITE_AUTH_GOOGLE_ENABLED === 'true',
+  })
 }

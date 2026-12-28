@@ -77,9 +77,16 @@ describe('signing in', () => {
 
   it('with Google starts the redirect', async () => {
     const auth = new FakeAuthClient()
+    auth.googleEnabled = true
     renderWithProviders(<App />, { auth })
     fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }))
     await waitFor(() => expect(auth.calls).toEqual(['google']))
+  })
+
+  it('does not offer Google unless it is enabled', () => {
+    renderWithProviders(<App />, { auth: new FakeAuthClient() })
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Google/ })).not.toBeInTheDocument()
   })
 
   it('shows the notice the auth layer leaves, e.g. after a failed redirect', () => {

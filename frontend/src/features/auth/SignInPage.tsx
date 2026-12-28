@@ -5,7 +5,7 @@ import { AuthFailure } from '../../shared/auth/types'
 
 type Mode = 'signIn' | 'signUp'
 
-/** Email/password and Google sign-in (FR-01). Shown only when signed out. */
+/** Email/password sign-in, plus Google where enabled (FR-01). Shown only when signed out. */
 export function SignInPage({ notice }: { notice?: string | undefined }) {
   const { client } = useAuth()
   const [mode, setMode] = useState<Mode>('signIn')
@@ -71,18 +71,21 @@ export function SignInPage({ notice }: { notice?: string | undefined }) {
       <h2 id="auth-heading">{signingUp ? 'Create your account' : 'Sign in'}</h2>
       {notice && !error && <p className="notice">{notice}</p>}
 
-      <button
-        type="button"
-        className="google-button"
-        disabled={pending}
-        onClick={() => void run(() => client.signInWithGoogle())}
-      >
-        Continue with Google
-      </button>
-
-      <p className="divider" aria-hidden="true">
-        or
-      </p>
+      {client.googleEnabled && (
+        <>
+          <button
+            type="button"
+            className="google-button"
+            disabled={pending}
+            onClick={() => void run(() => client.signInWithGoogle())}
+          >
+            Continue with Google
+          </button>
+          <p className="divider" aria-hidden="true">
+            or
+          </p>
+        </>
+      )}
 
       <form onSubmit={onSubmit} className="auth-form">
         <label>

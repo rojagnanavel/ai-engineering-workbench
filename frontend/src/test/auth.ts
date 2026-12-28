@@ -5,6 +5,7 @@ export const ALICE: AuthUser = { id: 'user-alice', email: 'alice@example.com' }
 /** A controllable AuthClient for component tests: no Supabase involved. */
 export class FakeAuthClient implements AuthClient {
   readonly mode = 'supabase' as const
+  googleEnabled = false
   state: AuthState
   token: string | null = 'alice-access-token'
   signInImpl: (email: string, password: string) => Promise<void> = async () => {

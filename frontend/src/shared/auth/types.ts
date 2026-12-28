@@ -18,6 +18,8 @@ export type SignUpResult = 'signedIn' | 'confirmEmail'
 
 export interface AuthClient {
   readonly mode: 'dev' | 'supabase'
+  /** Whether to offer Google. Off in the MVP (ADR-005): it needs setup in Google Cloud. */
+  readonly googleEnabled: boolean
   getState(): AuthState
   /** Called on every change, including token refreshes for the same user. */
   subscribe(listener: (state: AuthState) => void): () => void
